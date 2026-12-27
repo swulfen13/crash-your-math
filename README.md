@@ -19,7 +19,7 @@ Backwards: you see the crash first and find out which mistake caused it. A wrong
 
 ## Class
 
-One problem, everybody's results at once. Collect the results of a class, start them all together and talk about why car 3 goes backwards. Equal results share a lane. No names, no accounts, no marks. On request the app says which typical mistake would lead to a number, and admits when none fits. 18 kinds of problems with three sets of numbers each. A link holds the problem and the results.
+One problem, everybody's results at once. Collect the results of a class, start them all together and talk about why car 3 goes backwards. Equal results share a lane. No names, no accounts, no marks. On request the app says which typical mistake would lead to a number, and admits when none fits. 55 ready problems of 18 kinds. A link holds the problem and the results.
 
 ## My notes
 
@@ -64,6 +64,20 @@ npm run build
 ```
 
 Example sheets, typing and all simulations work without a key. To read photos and drawings, copy `.env.example` to `.env` and add a Gemini key.
+
+## Evaluation
+
+What was measured, on 27 December 2026. Nothing here involves students yet.
+
+| What | Result |
+|---|---|
+| Typed notes from our 55 class problems, each once right and once with every typical mistake (227 notes) | 227 understood, 172 of 172 mistakes noticed, 0 false alarms on 55 right ones |
+| Printed problems as rendered test pictures, read on the device | 8 of 9 without AI (the ninth uses a handwriting font) |
+| Automated tests | 336 pass |
+
+The notes and pictures were made by us, for problems the app was built for, so these numbers show that the code does what it should, not how well it copes with real sheets. The first row is a test and can be repeated: `src/lib/evaluation.test.ts`.
+
+Not measured yet: real handwriting, photos of real books, learning in a class.
 
 ## Limits
 
