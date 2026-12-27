@@ -27,6 +27,8 @@ export function Worksheet({ task, answer, unsure, check, onChange }: Props) {
     const at = input.selectionStart ?? input.value.length
     onChange(input.name as Line, input.value.slice(0, at) + symbol + input.value.slice(input.selectionEnd ?? at))
     requestAnimationFrame(() => {
+      // Somebody may already be typing in the next field.
+      if (last.current !== input) return
       input.focus()
       input.setSelectionRange(at + symbol.length, at + symbol.length)
     })
