@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeChange, setUp, templates, vary } from './problems'
+import { describeChange, rangeOf, setUp, templates, vary } from './problems'
 import { readNotes } from './notes'
 
 const read = (text: string) => {
@@ -90,6 +90,12 @@ describe('relations', () => {
         if (again) for (const q of t.quantities) expect(again[q.symbol]).toBeCloseTo(all[q.symbol])
       }
     }
+  })
+
+  it('sliders stop where the situation ends', () => {
+    const s = setUp(read('You kick a ball with 15 m/s at an angle of 60°. How far does it fly?'))!
+    expect(rangeOf(s, 'v')).toMatchObject({ min: 0.25, max: 3 })
+    expect(rangeOf(s, 'w').max).toBe(1.45)
   })
 
   it('describes changes in words', () => {

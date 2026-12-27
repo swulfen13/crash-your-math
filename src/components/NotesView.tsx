@@ -18,7 +18,9 @@ import { ProblemBuilder } from './ProblemBuilder'
 import { PartPicker } from './PartPicker'
 import { Relations, type Change } from './Relations'
 import { Result } from './Result'
+import { ShareButton } from './ShareButton'
 import { Stage } from './Stage'
+import { notesHash, type SharedNotes } from '../lib/share'
 
 const SAVED = 'crash-your-math:notes'
 const MODES = [
@@ -75,35 +77,40 @@ function savedNotes(): string {
 }
 
 /** A free page: write down a problem, with or without a calculation, and see what the numbers do. */
-export function NotesView() {
-  const [text, setText] = useState(savedNotes)
+export function NotesView({ shared, onLeaveShared }: { shared?: SharedNotes; onLeaveShared?: () => void }) {
+  const [text, setText] = useState(() => shared?.text ?? savedNotes())
   const [mode, setMode] = useState<Mode>('type')
-  const [choice, setChoice] = useState<Choice>({})
+  const [choice, setChoice] = useState<Choice>(() => (shared ? { template: shared.template, asked: shared.asked } : {}))
   const [unsure, setUnsure] = useState<string[]>([])
   /** Set after reading on the device: the picture, in case the student wants the AI to try as well. */
   const [device, setDevice] = useState<Blob | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [shown, setShown] = useState<Shown | null>(null)
+  const [shown, setShown] = useState<Shown | null>(() => (shared ? visualize(shared.text, shared) : null))
   const [play, setPlay] = useState(0)
   const [ended, setEnded] = useState(false)
   /** Null plays the student's own calculation, otherwise one changed quantity. */
   const [change, setChange] = useState<Change | null>(null)
+  /** The slider is being pulled right now. */
+  const [live, setLive] = useState(false)
   const [part, setPart] = useState<string | null>(null)
   const page = useRef<HTMLTextAreaElement>(null)
   const scene = useRef<HTMLElement>(null)
 
   useEffect(() => {
+    // Notes from a link never overwrite the reader's own.
+    if (shared) return
     try {
       localStorage.setItem(SAVED, text)
     } catch {
       // Notes still work, they are only gone after closing the page.
     }
-  }, [text])
+  }, [text, shared])
 
   function show(text: string, choice: Choice) {
     setShown(visualize(text, choice))
     setChange(null)
+    setLive(false)
     setPart(null)
     setEnded(false)
     setPlay((n) => n + 1)
@@ -180,6 +187,13 @@ export function NotesView() {
         <h1 className="text-3xl font-bold text-balance">My notes</h1>
         <p className="mt-2 max-w-prose text-lg">Write down a problem and your calculation, the way you do on paper. No idea how to start? The problem alone is enough.</p>
 
+        {shared && (
+          <p className="mt-3 border-y border-grid py-2">
+            These notes came with a link. Your own notes are safe, and changes here are not saved.{' '}
+            <button type="button" onClick={onLeaveShared} className="min-h-11 underline underline-offset-4">Back to my own notes</button>
+          </p>
+        )}
+
         <div role="group" aria-label="How do you want to take notes?" className="mt-4 grid grid-cols-4 border-2 border-ink">
           {MODES.map((m) => (
             <button
@@ -231,6 +245,12 @@ export function NotesView() {
             />
             <button type="submit" disabled={!text.trim()} className="mt-3 h-13 w-full bg-ink px-6 text-lg font-bold text-paper hover:bg-black disabled:opacity-50 sm:w-auto">Visualize</button>
             <p className="mt-3 text-soft">Works without AI. Your notes stay in this browser.</p>
+            {text.trim() && (
+              <div className="mt-3">
+                <ShareButton hash={notesHash({ text, ...choice })} label="Copy link to these notes" />
+                <p className="mt-1 text-soft">The notes are inside the link itself. Leave out names.</p>
+              </div>
+            )}
           </form>
         )}
         {mode === 'library' && <ProblemBuilder onBuild={(built) => take(built)} />}
@@ -281,7 +301,7 @@ export function NotesView() {
             <>
               {/* Stays in view while the values below it are changed. */}
               <div className="sticky top-0 z-10 bg-paper">
-                <Stage task={own?.task} part={part ?? look?.part ?? ''} run={run} play={play} onEnd={() => setEnded(true)} />
+                <Stage task={own?.task} part={part ?? look?.part ?? ''} run={run} play={play} still={live} onEnd={() => setEnded(true)} />
               </div>
               {look && <PartPicker scene={look.scene} library={partsFor(look.scene)} value={part ?? look.part} onChange={setPart} />}
             </>
@@ -352,10 +372,11 @@ export function NotesView() {
               change={change}
               ratio={changed ? changed[setup.asked.symbol] / setup.all[setup.asked.symbol] : null}
               hasOwn={own !== null}
-              onChange={(next) => {
+              onChange={(next, done) => {
                 setChange(next)
+                setLive(!done)
                 setEnded(false)
-                setPlay((n) => n + 1)
+                if (done) setPlay((n) => n + 1)
               }}
             />
           )}

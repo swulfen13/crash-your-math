@@ -69,8 +69,10 @@ export interface Feedback {
 /** What the scene shows, when the general title would not fit it. */
 export type Titles = Partial<Record<NumericOutcome, string>>
 
+export const titleOf = (outcome: NumericOutcome, titles: Titles = {}) => titles[outcome] ?? TITLES[outcome]
+
 export function feedback(task: NumericTask, check: Check, outcome: NumericOutcome, titles: Titles = {}): Feedback {
-  const title = titles[outcome] ?? TITLES[outcome]
+  const title = titleOf(outcome, titles)
   if (!check.firstWrong) {
     const unread = check.steps.formula === 'unclear' || check.steps.substitution === 'unclear'
     return { title, note: unread ? 'Your result works. I could not read all of your working.' : 'Your numbers work.', hints: [] }

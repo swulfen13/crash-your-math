@@ -27,6 +27,8 @@ export interface GaugeRun {
   /** 1 is the right amount. */
   ratio: number
   markLabel?: string
+  /** Whose amount it is, when it is not the reader's. */
+  who?: string
   quiet?: boolean
   /** The values acted out, and the ones they are compared with. */
   now: Values

@@ -107,7 +107,7 @@ function Pendulum({ run, progress, width, started, part }: View) {
   }
   return (
     <>
-      {hang(width * 0.29, lengths[0] * px, ratio, run.quiet ? 'now' : 'yours', false)}
+      {hang(width * 0.29, lengths[0] * px, ratio, run.quiet ? 'now' : (run.who ?? 'yours'), false)}
       {hang(width * 0.71, lengths[1] * px, 1, run.quiet ? 'as given' : 'right rhythm', true)}
     </>
   )

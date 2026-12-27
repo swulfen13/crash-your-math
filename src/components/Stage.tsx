@@ -26,6 +26,8 @@ interface Props {
   /** Changes for every play; null shows the start only. */
   play: number | null
   onEnd?: () => void
+  /** Shows the end at once, for following a slider. */
+  still?: boolean
   /** The student's sheet, faded into the scene. */
   cover?: ReactNode
 }
@@ -74,7 +76,7 @@ function readout(run: Run, t: number): string {
 }
 
 /** Plays a run. All positions come from `run`; the scenes only turn them into pixels. */
-export function Stage({ task, run, part, play, onEnd, cover }: Props) {
+export function Stage({ task, run, part, play, onEnd, cover, still = false }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
   const [progress, setProgress] = useState(0)
@@ -94,6 +96,7 @@ export function Stage({ task, run, part, play, onEnd, cover }: Props) {
     setProgress(0)
     setCovered(false)
     if (play === null) return
+    if (still) return setProgress(1)
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       setProgress(1)
       latest.current.onEnd?.()
@@ -111,7 +114,7 @@ export function Stage({ task, run, part, play, onEnd, cover }: Props) {
       else latest.current.onEnd?.()
     })
     return () => cancelAnimationFrame(frame)
-  }, [run, play])
+  }, [run, play, still])
 
   // The picture is gone once the run moves; keep the DOM free of it.
   useEffect(() => {

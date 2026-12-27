@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
 import { samples } from './lib/samples'
 import { check } from './lib/check'
+import { caseHash, notesHash } from './lib/share'
 import { toAnswer } from './lib/reading'
 import { tasks } from './lib/tasks'
 
@@ -129,7 +130,7 @@ it('notes: plays the own calculation, then explains what depends on what, withou
   await user.click(button('Visualize'))
   expect(screen.getByText('It rolled past the line.')).toBeVisible()
   expect(screen.getByText('Is every factor from the formula still there?')).toBeVisible()
-  await user.click(screen.getAllByRole('button', { name: 'Double' })[0])
+  fireEvent.change(screen.getByLabelText('starting speed'), { target: { value: '2' } })
   expect(screen.getByText('becomes 4 times as big')).toBeVisible()
   expect(screen.queryByText('It rolled past the line.')).toBeNull()
   await user.click(button('Play my calculation'))
@@ -147,7 +148,8 @@ it('notes: a problem alone never shows its answer', async () => {
   expect(screen.getByText('What are you looking for?')).toBeVisible()
   await user.selectOptions(screen.getByLabelText('Looking for'), 'braking distance')
   expect(screen.getByText('What depends on what?')).toBeVisible()
-  await user.click(screen.getAllByRole('button', { name: 'Half' })[0])
+  fireEvent.change(screen.getByLabelText('starting speed'), { target: { value: '0.5' } })
+  expect(screen.getByText('shrinks to 1/4')).toBeVisible()
   expect(container.textContent).not.toMatch(/\b40\b/)
 })
 
@@ -185,6 +187,35 @@ it('notes: a printed problem is read on the device, the AI only on request', asy
   await user.click(button('Not right? Let the AI read it'))
   expect(await screen.findByText('One oxygen atom left alone.')).toBeVisible()
   expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('detective: wrong suspicions are played, the right one solves the case', async () => {
+  const user = userEvent.setup()
+  history.replaceState(null, '', caseHash(15))
+  render(<App />)
+  expect(screen.getByText('It rolled past the line.')).toBeVisible()
+  await user.click(button('Forgot to square the speed'))
+  expect(screen.getByText('That mistake would look like this.')).toBeVisible()
+  expect(screen.queryByText('This works:')).toBeNull()
+  await user.click(button('Left the speed in km/h'))
+  expect(screen.getByText('Case solved.')).toBeVisible()
+  await user.click(button('Next case'))
+  expect(screen.queryByText('Case solved.')).toBeNull()
+  await user.click(button('Braking'))
+  expect(location.hash).toBe('')
+})
+
+it('notes from a link are played and leave the own notes alone', async () => {
+  const user = userEvent.setup()
+  localStorage.setItem('crash-your-math:notes', 'my own')
+  history.replaceState(null, '', notesHash({ text: 'A car drives at 20 m/s and brakes with 5 m/s². How far does it roll?\ns = 20²/5 = 80 m' }))
+  render(<App />)
+  expect(screen.getByText('It rolled past the line.')).toBeVisible()
+  await user.type(screen.getByLabelText('Notes'), ' changed')
+  expect(localStorage.getItem('crash-your-math:notes')).toBe('my own')
+  await user.click(button('Back to my own notes'))
+  expect(screen.getByLabelText('Notes')).toHaveValue('my own')
+  localStorage.clear()
 })
 
 it('notes: builds a problem from the library', async () => {

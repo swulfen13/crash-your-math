@@ -512,6 +512,20 @@ export function vary(setup: Setup, factors: Values): Values | null {
   return setup.template.solve(known)
 }
 
+/** How far a value may be pulled, as a factor. Ends early where the situation stops making sense, such as an angle of 90°. */
+export function rangeOf(setup: Setup, symbol: string): { min: number; max: number; step: number } {
+  const kind = kindOfUnit(setup.inputs.find((i) => i.quantity.symbol === symbol)!.quantity.unit)
+  // The pH only moves visibly when the concentration changes a lot. Temperatures change little.
+  const [min, top, step] = setup.template.id === 'ph' && symbol === 'c' ? [0.1, 10, 0.1] : kind === 'temperature' ? [0.5, 2, 0.05] : [0.25, 3, 0.05]
+  let steps = Math.round((top - min) / step)
+  const works = (n: number) => {
+    const all = vary(setup, { [symbol]: min + n * step })
+    return all !== null && Object.values(all).every((v) => Number.isFinite(v) && v > 0)
+  }
+  while (steps > 1 && !works(steps)) steps--
+  return { min, max: Number((min + steps * step).toFixed(2)), step }
+}
+
 /** "4 times as big": describes a change without giving the number the student looks for. */
 export function describeChange(factor: number): string {
   if (Math.abs(factor - 1) < 0.005) return 'stays the same'

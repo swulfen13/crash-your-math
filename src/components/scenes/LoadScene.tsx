@@ -8,7 +8,7 @@ const FLOOR = 224
 export function LoadScene({ run, progress, width, started, part }: SceneProps<GaugeRun>) {
   const now = started ? run.ratio * ease(progress) : 0
   const label = run.markLabel ?? (run.art === 'balance' ? 'right amount' : 'here')
-  if (run.art === 'balance') return <Balance now={now} width={width} part={part} label={label} quiet={run.quiet} />
+  if (run.art === 'balance') return <Balance now={now} width={width} part={part} label={label} who={run.quiet ? 'now' : (run.who ?? 'yours')} />
   if (run.art === 'spring') return <Spring now={now} width={width} part={part} label={label} />
   return <Lift now={now} width={width} part={part} label={label} />
 }
@@ -18,10 +18,10 @@ interface View {
   width: number
   part: string
   label: string
-  quiet?: boolean
+  who?: string
 }
 
-function Balance({ now, width, part, label, quiet }: View) {
+function Balance({ now, width, part, label, who }: View) {
   const cx = width / 2
   const arm = Math.min(width * 0.3, 170)
   // Level at 1. The tilt grows with the difference and ends at the stop.
@@ -40,7 +40,7 @@ function Balance({ now, width, part, label, quiet }: View) {
       <LoadArt id={part} x={left.x} y={left.y + 77} scale={0.8} />
       {size > 0.05 && <LoadArt id={part} x={right.x} y={right.y + 77} scale={0.8 * size} />}
       <text x={left.x} y={left.y + 98} fontSize="14" fontWeight="700" textAnchor="middle" fill={RED}>{label}</text>
-      <text x={right.x} y={right.y + 98} fontSize="14" fontWeight="700" textAnchor="middle" fill={INK}>{quiet ? 'now' : 'yours'}</text>
+      <text x={right.x} y={right.y + 98} fontSize="14" fontWeight="700" textAnchor="middle" fill={INK}>{who}</text>
     </>
   )
 }
