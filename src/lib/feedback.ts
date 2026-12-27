@@ -1,40 +1,99 @@
-import type { Check, MistakeKind } from './check'
+import type { Check, Step } from './check'
+import type { ReactionRun } from './reaction'
 import type { Outcome } from './simulate'
+import type { MistakeKind, NumericTask } from './tasks'
 
-const TITLES: Record<Outcome, string> = {
+type NumericOutcome = Exclude<Outcome, ReactionRun['outcome']>
+
+const TITLES: Record<NumericOutcome, string> = {
   stops_at_line: 'Stopped right at the line.',
   stops_short: 'Your car stopped before the line.',
   stops_past: 'Your car rolled past the line.',
   runs_backwards: 'Your car went backwards.',
   never_stops: 'Your car never stopped.',
   never_moves: 'Your car stopped before it even moved.',
+  lands_at_goal: 'Right at the goal.',
+  lands_short: 'Your ball came down before the goal.',
+  lands_far: 'Your ball flew over the goal and kept going.',
+  wrong_way: 'Your ball flew the wrong way.',
+  never_flies: 'Your ball never left the ground.',
+  caught: 'Caught on the balcony.',
+  too_low: 'Your ball was below the balcony when it should be caught.',
+  too_high: 'Your ball was above the balcony when it should be caught.',
+  flies_to_space: 'Your ball never came back down.',
+  underground: 'Your ball went into the ground.',
+  fits: 'Exactly the amount you need.',
+  too_little: 'That is not enough solution.',
+  too_much: 'That is more solution than you need.',
+  overflows: 'Your beaker overflowed.',
+  less_than_nothing: 'There is nothing to pour.',
 }
 
-const QUESTIONS: Record<MistakeKind, string> = {
-  sign: 'Which sign could cause that?',
-  factor_two: 'Is every factor from the formula still there?',
-  square: 'Which quantity has to be squared?',
-  unit: 'Do all your numbers use the same units?',
-  formula: 'Which formula connects speed, acceleration and distance without the time?',
-  substitution: 'Does each number stand where its letter was?',
-  arithmetic: 'What do you get if you work out the last line once more, slowly?',
-  result: 'What do you get if you work out the last line once more, slowly?',
+/** First an open question, then a closer look. For signs the closer look comes from the task. */
+const HINTS: Record<MistakeKind, [string, string]> = {
+  sign: ['Which sign could cause that?', ''],
+  factor_two: ['Is every factor from the formula still there?', 'Compare your line with the formula in your notes, piece by piece. Look for a two or a one half.'],
+  square: ['Which quantity has to be squared?', 'One quantity counts twice in this formula. Say the formula out loud and compare.'],
+  root: ['Is your number already the speed, or still the speed squared?', 'Look at the left side of your formula. One more step leads from there to the speed itself.'],
+  unit: ['Do all your numbers use the same units?', 'Write the unit behind every number, then check whether the unit you chose for the result fits.'],
+  decimal: ['Where does the decimal point belong?', 'Estimate first without a calculator. Is your result a sensible size?'],
+  formula: ['Does your formula really connect these quantities?', 'Calculate with the units alone. Does the right unit come out?'],
+  substitution: ['Does each number stand where its letter was?', 'Go through your formula letter by letter and look up each number in the problem.'],
+  arithmetic: ['What do you get if you work it out once more, slowly?', 'Work out the top and the bottom separately, then put them together.'],
+}
+
+const WHERE: Record<Step, string> = {
+  formula: 'Take another look at your formula.',
+  substitution: 'Take another look at the line with the numbers.',
+  result: 'Take another look at how you got to your result.',
 }
 
 export interface Feedback {
   title: string
-  question: string | null
   note: string | null
+  /** Three steps, from open to close. Empty when everything is right. */
+  hints: string[]
 }
 
-export function feedback(check: Check, outcome: Outcome): Feedback {
-  if (!check.firstWrong) return { title: TITLES[outcome], question: null, note: 'Your numbers work.' }
-  // The scene can look fine when a mistake is hidden in the working, so never claim success here.
+export function feedback(task: NumericTask, check: Check, outcome: NumericOutcome): Feedback {
+  const title = TITLES[outcome]
+  if (!check.firstWrong) {
+    const unread = check.steps.formula === 'unclear' || check.steps.substitution === 'unclear'
+    return { title, note: unread ? 'Your result works. I could not read all of your working.' : 'Your numbers work.', hints: [] }
+  }
   const { step, kind } = check.firstWrong
-  const question = outcome === 'never_stops' && kind === 'sign' ? 'What does the sign of the acceleration tell the car to do?' : QUESTIONS[kind]
+  const [question, closer] = HINTS[kind]
   return {
-    title: TITLES[outcome],
-    question,
+    title,
     note: check.lucky ? `Your final number fits, but only by luck. This is what your ${step === 'formula' ? 'formula' : 'line with the numbers'} says.` : null,
+    hints: [question, WHERE[step], kind === 'sign' ? task.signHint : closer],
+  }
+}
+
+const NAMES: Record<string, string> = { H: 'hydrogen', O: 'oxygen', C: 'carbon' }
+
+function listAtoms(atoms: Record<string, number>): string {
+  return Object.entries(atoms)
+    .map(([e, n]) => `${n === 1 ? 'one' : n} ${NAMES[e]} atom${n === 1 ? '' : 's'}`)
+    .join(' and ')
+}
+
+export function reactionFeedback(run: ReactionRun, coefficients: number[]): Feedback {
+  if (run.outcome === 'balanced') {
+    const shared = [2, 3, 5, 7, 11].some((d) => coefficients.every((c) => c % d === 0))
+    return { title: 'Every atom found its place.', note: shared ? 'Balanced. Can you do it with smaller numbers?' : 'Your equation is balanced.', hints: [] }
+  }
+  const left = listAtoms(run.leftOver)
+  const missing = listAtoms(run.missing)
+  const text = [left && `${left} left alone`, missing && `${missing} missing`].filter(Boolean).join(', ')
+  const element = NAMES[Object.keys({ ...run.leftOver, ...run.missing })[0]]
+  return {
+    title: `${text[0].toUpperCase()}${text.slice(1)}.`,
+    note: null,
+    hints: [
+      'How many atoms of each kind are on the left, and how many on the right?',
+      `Start with ${element}. Count it on both sides.`,
+      'You can only change the numbers in front. Each one changes every atom in its molecule, so count again after each step.',
+    ],
   }
 }

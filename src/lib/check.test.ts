@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { check, type Answer } from './check'
-import { tasks } from './tasks'
+import { numericTask } from './tasks'
 
-const [distance, acceleration] = tasks
+const distance = numericTask('distance')
+const acceleration = numericTask('acceleration')
 const s = (formula: string, substitution: string, result: string, unit = 'm'): Answer => ({ formula, substitution, result, unit })
 const a = (formula: string, substitution: string, result: string, unit = 'm/s²'): Answer => ({ formula, substitution, result, unit })
 
@@ -76,5 +77,56 @@ describe('braking acceleration', () => {
   })
   it('converts km/h²', () => {
     expect(check(acceleration, a('', '', '-64800', 'km/h²')).played).toBeCloseTo(-5)
+  })
+})
+
+describe('working on one line', () => {
+  it('sorts formula, numbers and result', () => {
+    const c = check(distance, s('s = -v0²/(2a) = -20²/(2·(-5)) = 40', '', '40'))
+    expect(c.steps).toEqual({ formula: 'ok', substitution: 'ok', result: 'ok' })
+  })
+  it('finds a slip in the middle of a chain', () => {
+    const c = check(distance, s('', 's = -20²/(2·(-5)) = 400/10 = 44', '44'))
+    expect(c.firstWrong).toEqual({ step: 'substitution', kind: 'arithmetic' })
+  })
+  it('takes numbers written in the formula line as numbers', () => {
+    expect(check(distance, s('s = 400/10', '', '40')).steps).toEqual({ formula: 'missing', substitution: 'ok', result: 'ok' })
+  })
+  it('asks for a unit that is missing', () => {
+    expect(check(distance, s('', '', '40', '')).played).toBeNull()
+  })
+})
+
+describe('other tasks', () => {
+  const kick = numericTask('kick')
+  const height = numericTask('height')
+  const volume = numericTask('volume')
+  const of = (formula: string, substitution: string, result: string, unit: string): Answer => ({ formula, substitution, result, unit })
+
+  it.each([
+    [kick, of('v = √(g·d)', '√(10·40)', '20', 'm/s')],
+    [kick, of('v² = g·d', 'v² = 10·40', '72', 'km/h')],
+    [kick, of('d = v0²/g', '40 = v²/10', '20', 'm/s')],
+    [height, of('h = v0·t + ½·g·t²', '15·2 + ½·(-10)·2²', '10', 'm')],
+    [height, of('h = v0·t - ½·g·t²', '15·2 - ½·10·2²', '10', 'm')],
+    [volume, of('V = n/c', '0.5/2', '250', 'mL')],
+    [volume, of('c = n/V', '', '0,25', 'L')],
+  ])('no false alarm %#', (task, answer) => {
+    const c = check(task, answer)
+    expect(c.firstWrong).toBeNull()
+    expect(c.resultCorrect).toBe(true)
+  })
+
+  it.each([
+    [kick, of('v = √(g·d)', '√(10·40)', '72', 'm/s'), 'result', 'unit'],
+    [kick, of('', '', '400', 'm/s'), 'result', 'root'],
+    [height, of('h = v0·t + ½·g·t²', '15·2 + ½·10·2²', '50', 'm'), 'substitution', 'sign'],
+    [height, of('h = v0·t - ½·g·t²', '15·2 - ½·(-10)·2²', '50', 'm'), 'formula', 'sign'],
+    [height, of('h = v0·t + g·t²', '15·2 + (-10)·2²', '-10', 'm'), 'formula', 'factor_two'],
+    [volume, of('V = n/c', '0.5/2', '2.5', 'L'), 'result', 'decimal'],
+    [volume, of('V = c/n', '2/0.5', '4', 'L'), 'formula', 'formula'],
+    [volume, of('', '', '250', 'L'), 'result', 'unit'],
+  ])('finds the mistake %#', (task, answer, step, kind) => {
+    expect(check(task, answer).firstWrong).toEqual({ step, kind })
   })
 })

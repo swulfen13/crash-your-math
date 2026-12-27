@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evaluate, solveFor } from './expression'
+import { chain, evaluate, solveFor, withLetters } from './expression'
 
 describe('evaluate', () => {
   it.each([
@@ -11,6 +11,8 @@ describe('evaluate', () => {
     ['½·8', 4],
     ['1 + 2 * 3 - 4', 3],
     ['2(3+1)', 8],
+    ['√(10·40)', 20],
+    ['sqrt(400)/2', 10],
   ])('%s = %d', (text, value) => {
     expect(evaluate(text, {})).toBeCloseTo(value)
   })
@@ -37,7 +39,17 @@ describe('solveFor', () => {
   it.each(['s = -v0²/(2a)', '-v0²/(2a)', 'v² = v0² + 2as', '0 = v0² + 2·a·s', '-v²/(2a) = s', 'a = -v0²/(2s)'])('%s', (line) => {
     expect(solveFor(line, 's', env)).toBeCloseTo(40)
   })
-  it.each(['s = 1 = 2', 's = s', 's² = 4', '5 = 5', 's ='])('returns null for %j', (line) => {
+  it.each(['s = 1 = 2', 's = s', 's² = -4', '5 = 5', 's ='])('returns null for %j', (line) => {
     expect(solveFor(line, 's', env)).toBeNull()
   })
+})
+
+it('solves squares, reads chains and swaps letters', () => {
+  expect(solveFor('v² = g·d', 'v', { g: 10, d: 40 })).toBeCloseTo(20)
+  expect(solveFor('d = v²/g', 'v', { g: 10, d: 40 })).toBeCloseTo(20)
+  expect(chain('s = 400/10 = 40', 's', {})).toEqual([40, 40])
+  expect(chain('400/10 = 41', 's', {})).toEqual([40, 41])
+  expect(chain('0 = 400 - 10s', 's', {})).toEqual([40])
+  expect(chain('s = ? = 40', 's', {})).toBeNull()
+  expect(withLetters('v₀ = sqrt(g·s)', { v0: 'v', s: 'd' })).toBe('v = √(g·d)')
 })

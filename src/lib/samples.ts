@@ -1,0 +1,17 @@
+import type { Reading } from './reading'
+
+const sure = (text: string) => ({ text, sure: true })
+const numeric = (formula: string, substitution: string, result: string, unit: string): Reading => ({
+  formula: sure(formula), substitution: sure(substitution), result: sure(result), unit: sure(unit), other: [],
+})
+
+/** Example sheets with a typical mistake and a stored reading. They work without an API key. */
+export const samples: Record<string, Reading> = {
+  distance: numeric('s = v0²/(2a)', '20²/(2·(−5))', '−40', 'm'),
+  acceleration: numeric('a = v0²/(2s)', '20²/(2·40)', '5', 'm/s²'),
+  kick: numeric('v = √(g·d)', '√(10·40)', '72', 'm/s'),
+  height: numeric('h = v0·t + ½·g·t²', '15·2 + ½·10·2²', '50', 'm'),
+  water: { coefficients: ['1', '1', '1'].map(sure) },
+  methane: { coefficients: ['1', '1', '1', '1'].map(sure) },
+  volume: numeric('V = n/c', '0.5/2', '2.5', 'L'),
+}

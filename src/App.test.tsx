@@ -1,33 +1,98 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
+import { samples } from './lib/samples'
+import { check } from './lib/check'
+import { toAnswer } from './lib/reading'
+import { tasks } from './lib/tasks'
+
+vi.mock('./lib/image', () => ({ resizeImage: async () => ({ base64: 'abcd', mimeType: 'image/jpeg', previewUrl: 'data:image/jpeg;base64,abcd' }) }))
 
 // Reduced motion shows the end of the run at once.
 beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true })))
+afterEach(() => vi.unstubAllGlobals())
 
-it('plays a negative braking distance, then the corrected one', async () => {
+const button = (name: string) => screen.getByRole('button', { name })
+
+it('example sheet: crash, three hints, solution on request, fix, before and after', async () => {
   const user = userEvent.setup()
   render(<App />)
-  await user.type(screen.getByLabelText(/Braking distance/), '-40')
-  await user.click(screen.getByRole('button', { name: 'Play my answer' }))
-  expect(await screen.findByText('Your car went backwards.')).toBeVisible()
+  await user.click(button('Use this sheet'))
+  expect(screen.getByText('This is what I read')).toBeVisible()
+  await user.click(button('Play my answer'))
+  expect(screen.getByText('Your car went backwards.')).toBeVisible()
   expect(screen.getByText('Which sign could cause that?')).toBeVisible()
+  expect(screen.queryByText('One way to solve it:')).toBeNull()
+  await user.click(button('Give me a hint'))
+  await user.click(button('Give me a hint'))
+  await user.click(button('Show the solution'))
+  expect(screen.getByText('One way to solve it:')).toBeVisible()
 
+  await user.clear(screen.getByLabelText('Formula'))
+  await user.type(screen.getByLabelText('Formula'), 's = -v0²/(2a)')
+  await user.clear(screen.getByLabelText('With numbers'))
+  await user.type(screen.getByLabelText('With numbers'), '-20²/(2·(-5))')
   await user.clear(screen.getByLabelText(/Braking distance/))
   await user.type(screen.getByLabelText(/Braking distance/), '40')
-  await user.click(screen.getByRole('button', { name: 'Play my answer' }))
-  expect(await screen.findByText('Stopped right at the line.')).toBeVisible()
+  await user.click(button('Play my answer'))
+  expect(screen.getByText('Stopped right at the line.')).toBeVisible()
+  expect(screen.getByText('Before')).toBeVisible()
+  expect(screen.getByText('After')).toBeVisible()
 })
 
-it('inserts symbols and asks when a line is unreadable', async () => {
+it('typing: inserts symbols and asks when a line is unreadable', async () => {
   const user = userEvent.setup()
   render(<App />)
-  await user.type(screen.getByLabelText('Your formula'), 's = v')
-  await user.click(screen.getByRole('button', { name: '²' }))
-  expect(screen.getByLabelText('Your formula')).toHaveValue('s = v²')
+  await user.click(button('Type'))
+  await user.type(screen.getByLabelText('Formula'), 's = v')
+  await user.click(button('²'))
+  expect(screen.getByLabelText('Formula')).toHaveValue('s = v²')
   await user.type(screen.getByLabelText('With numbers'), '20 m/s')
-  await user.click(screen.getByRole('button', { name: 'Play my answer' }))
+  await user.click(button('Play my answer'))
   expect(screen.getByText(/Write the numbers without units/)).toBeVisible()
   expect(screen.getByText(/Write one number here/)).toBeVisible()
+})
+
+it('photo: shows the reading, marks unsure parts, and explains errors', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  render(<App />)
+  await user.click(button('Photo'))
+  const file = new File(['x'], 'sheet.jpg', { type: 'image/jpeg' })
+
+  fetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'config' }), { status: 500 }))
+  await user.upload(screen.getByLabelText('Choose a photo'), file)
+  expect(await screen.findByText(/not set up here/)).toBeVisible()
+
+  const t = (text: string, sure = true) => ({ text, sure })
+  fetch.mockResolvedValueOnce(new Response(JSON.stringify({ formula: t(''), substitution: t(''), result: t('-40', false), unit: t(''), other: ['hello'] })))
+  await user.upload(screen.getByLabelText('Choose a photo'), file)
+  expect(await screen.findByText(/not sure I read this right/)).toBeVisible()
+  expect(screen.getByText(/hello/)).toBeVisible()
+  await user.click(button('Play my answer'))
+  expect(screen.getByText('Choose a unit for your number.')).toBeVisible()
+  await user.selectOptions(screen.getByLabelText('Unit'), 'm')
+  await user.click(button('Play my answer'))
+  expect(screen.getByText('Your car went backwards.')).toBeVisible()
+})
+
+it('reaction: the lonely oxygen atom', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(button('Reactions'))
+  await user.click(button('Use this sheet'))
+  await user.click(button('Play my answer'))
+  expect(screen.getByText('One oxygen atom left alone.')).toBeVisible()
+})
+
+it('every example sheet has a mistake the app can read and find', () => {
+  for (const task of tasks) {
+    const reading = samples[task.id]
+    if (task.kind !== 'numeric' || 'coefficients' in reading) continue
+    const c = check(task, toAnswer(task, reading).answer)
+    expect(c.firstWrong, task.id).not.toBeNull()
+    expect(Object.values(c.steps), task.id).not.toContain('unclear')
+  }
 })
