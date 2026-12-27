@@ -19,6 +19,19 @@ describe('reading a problem without AI', () => {
     ['A cyclist rides at a constant 18 km/h for 10 minutes. How far does she get?', 'steady', ['v', 't'], 's'],
     ['Wie viel mL einer Lösung mit c = 0,5 mol/L enthalten 0,1 mol Salz?', 'solution', ['c', 'n'], 'V'],
     ['250 mL of a solution contain 0.5 mol. What is the concentration?', 'solution', ['V', 'n'], 'c'],
+    ['A 1000 kg car hits a standing 1500 kg car at 20 m/s and they stick together. How fast are they after the crash?', 'collision', ['m1', 'm2', 'v1'], 'v'],
+    ['Ein Wagen mit 800 kg prallt mit 10 m/s auf einen stehenden Wagen mit 1200 kg. Wie schnell sind beide danach?', 'collision', ['m1', 'v1', 'm2'], 'v'],
+    ['A box slides down a slope of 30°. What is the acceleration?', 'slope', ['w'], 'a'],
+    ['A pendulum is 1 m long. How long does one swing take?', 'pendulum', ['l'], 'T'],
+    ['A pendulum needs 2 s for one swing. How long must the pendulum be?', 'pendulum', ['T'], 'l'],
+    ['Eine Schaukel ist ein Pendel. Sie ist 2,5 m lang. Wie lange dauert eine Schwingung?', 'pendulum', ['l'], 'T'],
+    ['A child of 30 kg sits 2 m from the middle of a seesaw. How far from the middle must a child of 40 kg sit?', 'seesaw', ['m1', 'r1', 'm2'], 'r2'],
+    ['Auf einen Hebel wirken links 100 N im Abstand von 50 cm. Welche Kraft wirkt rechts bei 20 cm?', 'lever', ['F1', 'r1', 'r2'], 'F2'],
+    ['A piston holds 6 L of air at 1 bar. It is squeezed to 2 L. What is the pressure?', 'gas', ['V1', 'p1', 'V2'], 'p2'],
+    ['6 L Luft werden von 20 °C auf 80 °C erwärmt. Wie groß ist das Volumen danach?', 'heating', ['V1', 'T1', 'T2'], 'V2'],
+    ['20 mL of 0.1 mol/L hydrochloric acid are neutralised with 0.2 mol/L sodium hydroxide. How many mL are needed?', 'titration', ['V1', 'c1', 'c2'], 'V2'],
+    ['What is the pH of an acid with 10⁻³ mol/L H⁺?', 'ph', ['c'], 'p'],
+    ['An acid has a pH of 2.5. What is the concentration?', 'ph', ['p'], 'c'],
   ])('%s', (text, template, given, asked) => {
     const p = read(text)
     expect(p.template).toBe(template)
@@ -56,13 +69,20 @@ describe('relations', () => {
     expect(s.all.t).toBeCloseTo(2.02, 2)
   })
 
+  it('counts temperatures from absolute zero', () => {
+    const s = setUp(read('A balloon holds 6 L of air at 20 °C. It is heated to 80 °C. What is the new volume?'))!
+    expect(s.all.T1).toBeCloseTo(293.15)
+    expect(s.all.V2).toBeCloseTo(7.23, 2)
+    expect(setUp(read('A balloon holds 6 L of air at -10 °C. It is heated to 0 °C. What is the new volume?'))!.all.V2).toBeCloseTo(6.23, 2)
+  })
+
   it('says when something is missing', () => {
     expect(setUp({ template: 'solution', given: [{ symbol: 'n', value: 1, unit: 'mol' }], asked: 'V' })).toBeNull()
     expect(setUp({ template: 'steady', given: [{ symbol: 'v', value: 0, unit: 'm/s' }, { symbol: 't', value: 2, unit: 's' }], asked: 's' })).toBeNull()
   })
 
   it('every template gives the same situation from every set of values', () => {
-    const start = { steady: { v: 5, t: 4 }, braking: { v0: 20, a: 5 }, fall: { h: 20, g: 9.81 }, throw: { v: 20, w: 30, g: 9.81 }, solution: { n: 0.5, c: 2 }, accelerate: { a: 2, t: 5 }, force: { m: 5, a: 2 }, spring: { F: 10, k: 200 }, lift: { m: 5, h: 2, g: 9.81 }, ohm: { U: 12, R: 20 }, power: { U: 230, I: 2 }, density: { ρ: 7.9, V: 20 }, molar: { n: 2, M: 18 } }
+    const start = { steady: { v: 5, t: 4 }, braking: { v0: 20, a: 5 }, fall: { h: 20, g: 9.81 }, throw: { v: 20, w: 30, g: 9.81 }, solution: { n: 0.5, c: 2 }, accelerate: { a: 2, t: 5 }, force: { m: 5, a: 2 }, spring: { F: 10, k: 200 }, lift: { m: 5, h: 2, g: 9.81 }, ohm: { U: 12, R: 20 }, power: { U: 230, I: 2 }, density: { ρ: 7.9, V: 20 }, molar: { n: 2, M: 18 }, collision: { m1: 1000, v1: 20, m2: 1500 }, seesaw: { m1: 30, r1: 2, m2: 40 }, lever: { F1: 100, r1: 2, F2: 400 }, pendulum: { l: 1, g: 9.81 }, slope: { w: 30, s: 5, g: 9.81 }, gas: { p1: 1, V1: 6, V2: 2 }, heating: { V1: 6, T1: 293, T2: 353 }, titration: { c1: 0.1, V1: 0.02, c2: 0.2 }, ph: { c: 0.01 } }
     for (const t of templates) {
       const all = t.solve(start[t.id])!
       for (const a of t.quantities) for (const b of t.quantities) {

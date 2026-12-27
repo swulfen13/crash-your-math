@@ -16,7 +16,7 @@ export function EquationSheet({ task, coefficients, unsure, checked, onChange }:
   const missing = checked ? terms.find((_, i) => parsed[i] === null) : undefined
   return (
     <div>
-      <div className={`flex font-hand text-3xl ${task.kind === 'atom' ? 'flex-col gap-2' : 'flex-wrap items-end gap-x-2 gap-y-4'}`}>
+      <div className={`flex font-hand text-3xl ${task.kind === 'atom' || task.kind === 'bond' ? 'flex-col gap-2' : 'flex-wrap items-end gap-x-2 gap-y-4'}`}>
         {terms.map((term, i) => (
           <div key={i} className="flex items-end gap-2">
             {term.sep && <span className="pb-1.5">{term.sep}</span>}

@@ -1,7 +1,7 @@
 import { readCharges } from './chargeNotes'
 import { check, type Answer, type Check } from './check'
 import { chain, solveFor, withLetters } from './expression'
-import { setUp, convert, kindOfUnit, templateById, templates, UNITS, type Given, type Problem, type Setup, type Template, type Values } from './problems'
+import { setUp, convert, kindOfUnit, showUnit, templateById, templates, tex, UNITS, type Given, type Problem, type Setup, type Template, type Values } from './problems'
 import { askedIn, findReaction, givenIn, kindOf, normalUnit } from './understand'
 import type { MistakeKind, NumericTask, CountTask } from './tasks'
 
@@ -44,29 +44,38 @@ const ALIASES: Record<Template['id'], Record<string, string>> = {
   power: { V: 'U' },
   density: { d: 'ρ', D: 'ρ' },
   molar: {},
+  collision: {},
+  seesaw: { a1: 'r1', d1: 'r1', l1: 'r1', s1: 'r1', a2: 'r2', d2: 'r2', l2: 'r2', s2: 'r2' },
+  lever: { a1: 'r1', d1: 'r1', l1: 'r1', s1: 'r1', a2: 'r2', d2: 'r2', l2: 'r2', s2: 'r2' },
+  pendulum: { t: 'T', L: 'l' },
+  slope: { α: 'w', θ: 'w', φ: 'w', d: 's', l: 's' },
+  gas: { P1: 'p1', P2: 'p2' },
+  heating: {},
+  titration: {},
+  ph: {},
 }
 
 const POWER = '(?:²|³|\\^[23]|[23](?!\\d))?'
-const SINGLE = '(?:km|cm|mmol|mm|mol|mL|ml|min|mA|mV|mg|kg|kN|kJ|kW|kV|kΩ|[Oo]hm|m|s|h|L|l|g|N|J|W|V|A|Ω)'
+const SINGLE = '(?:°C|bar|kPa|hPa|Pa|atm|K|km|cm|mmol|mm|mol|mL|ml|min|mA|mV|mg|kg|kN|kJ|kW|kV|kΩ|[Oo]hm|m|s|h|L|l|g|N|J|W|V|A|Ω)'
 // Only real compound units: in √(2s/g) both letters are quantities.
 const COMPOUND = '(?:km\\s*/\\s*h|(?:m|kg|N)\\s*/\\s*(?:s|m|cm)|k?g\\s*/\\s*(?:mol|cm|m[Ll]|[Ll])|mol\\s*/\\s*[Ll]|m[²2]\\s*/\\s*s)'
-const UNITS_IN_LINE = new RegExp(`(?<=[\\d).²³])\\s*(?:(?:${COMPOUND}|${SINGLE})${POWER}(?![A-Za-z0-9₀])|°)`, 'g')
+const UNITS_IN_LINE = new RegExp(`(?<=[\\d).²³])\\s*(?:(?:${COMPOUND}|${SINGLE})${POWER}(?![A-Za-z0-9₀₁₂])|°)`, 'g')
 /** One number, maybe with a unit such as m/s². "90·2" is a calculation. */
 const PLAIN = /^([-+]?\d+(?:[.,]\d+)?)\s*((?:[\p{L}°][^\d·*+()]*[23]?)?)[.\s]*$/u
 const withoutUnits = (text: string) => text.replace(UNITS_IN_LINE, '')
-const wordsIn = (line: string) => line.replace(/sqrt|sin|cos|tan|mmol|mol|min|ohm/gi, ' ').match(/\p{L}{3,}/gu)?.length ?? 0
+const wordsIn = (line: string) => line.replace(/sqrt|sin|cos|tan|log|mmol|mol|min|ohm|bar|kPa|hPa|atm/gi, ' ').match(/\p{L}{3,}/gu)?.length ?? 0
 /** One odd word after "s =" is a scribble in a calculation, not a sentence. */
-const STARTS_WITH_LETTER = /^\s*(?:v\s*_?[0₀]|\p{L})\s*=/u
+const STARTS_WITH_LETTER = /^\s*(?:v\s*_?[0₀]|\p{L}[12]?)\s*=/u
 const ANSWER = /^(?:answer|result|antwort|ergebnis)\b[\s:]*/i
 
 function bySymbols(lines: string[]): string | undefined {
-  const left = [...new Set(lines.map((l) => l.split('=')[0].trim().replace(/v\s*_?[0₀]/, 'v0')))].filter((s) => /^(v0|\p{L})$/u.test(s))
+  const left = [...new Set(lines.map((l) => l.split('=')[0].trim().replace(/v\s*_?[0₀]/, 'v0')))].filter((s) => /^(v0|\p{L}[12]?)$/u.test(s))
   // The kind that knows most of the letters. The units decide between kinds that share letters.
   const units = lines.map((l) => kindOfUnit(normalUnit(PLAIN.exec(l.split('=').at(-1)!.trim())?.[2] ?? '')))
   let best: { id: string; score: number } | null = null
   for (const t of templates) {
     const known = left.filter((s) => t.quantities.some((q) => q.symbol === withLetters(s, ALIASES[t.id]) || (t.id === 'braking' && s === 'v')))
-    const fits = t.quantities.filter((q) => units.includes(kindOfUnit(q.unit))).length
+    const fits = new Set(t.quantities.map((q) => kindOfUnit(q.unit)).filter((k) => units.includes(k))).size
     const score = known.length * 2 + fits + known.filter((s) => t.quantities.some((q) => q.symbol === s)).length * 0.1
     if (known.length === left.length && known.length > 0 && (!best || score > best.score)) best = { id: t.id, score }
   }
@@ -85,7 +94,8 @@ export function readNotes(text: string, choice: Choice = {}): Notes | null {
     .replace(/[≈~]/g, '=')
     .replace(/[−–]/g, '-')
     .split(/\n|;|⇒|=>/)
-    .map((l) => l.trim())
+    // Lines of maths use plain letters: m₁ and m_1 become m1, pH becomes p.
+    .map((l) => (l.includes('=') ? l.replace(/log(?:_10|₁₀)/gi, 'log').replace(/_?[₁]|(?<=\p{L})_1(?!\d)/gu, '1').replace(/_?[₂]|(?<=\p{L})_2(?!\d)/gu, '2').replace(/(?<!\d\s?)pH(?:-?[Ww]ert)?/g, 'p') : l).trim())
     .filter(Boolean)
   const isMaths = (l: string) => l.includes('=') && wordsIn(l) <= (STARTS_WITH_LETTER.test(l) ? 1 : 0)
   const prose = lines.filter((l) => !isMaths(l) && !ANSWER.test(l)).join('\n')
@@ -130,7 +140,9 @@ function arrange(lines: string[], asked: string, aliased: (s: string) => string)
     return asked === 'v0' && !/v0/.test(out) ? out.replace(/v/g, 'v0') : out
   }
   const isAsked = (side: string) => letters(side).trim() === asked
-  const others = (s: string) => /[a-zρ]/i.test(letters(s).replaceAll(asked, ''))
+  // v is not the same as v1.
+  const wanted = new RegExp(`${asked}(?![012])`, 'g')
+  const others = (s: string) => /[a-zρ]/i.test(letters(s).replace(wanted, ''))
   const formulas: string[] = []
   const steps: Step[] = []
   let result: { value: string; unit: string } | null = null
@@ -150,7 +162,7 @@ function arrange(lines: string[], asked: string, aliased: (s: string) => string)
       onAsked = false
       const clean = withoutUnits(line)
       // An equation such as v² = 2as or 0 = 400 − 10s. Steps for other quantities are left out.
-      if (sides.length === 2 && letters(clean).includes(asked)) {
+      if (sides.length === 2 && letters(clean).search(wanted) >= 0) {
         if (others(clean)) formulas.push(letters(line))
         else equation = letters(clean)
       }
@@ -198,6 +210,15 @@ const LOOK: Record<Template['id'], [NumericTask['scene'], string]> = {
   molar: ['load', 'sack'],
   ohm: ['lamp', ''],
   power: ['lamp', ''],
+  collision: ['road', 'car'],
+  seesaw: ['load', 'crate'],
+  lever: ['load', 'weight'],
+  pendulum: ['kick', 'basketball'],
+  slope: ['load', 'crate'],
+  gas: ['lamp', ''],
+  heating: ['lamp', ''],
+  titration: ['lamp', ''],
+  ph: ['lamp', ''],
 }
 
 /** Turns any problem into the kind of task the step check already knows. */
@@ -227,17 +248,19 @@ export function taskFor(setup: Setup, known: Values = setup.all): NumericTask {
     targetName: asked.name,
     letters: template.quantities.map((q) => q.symbol),
     aliases: {},
-    units: Object.entries(UNITS).filter(([, u]) => u.kind === kindOfUnit(asked.unit)).map(([label]) => ({ label, toSi: convert(1, label, asked.unit)! })),
+    units: Object.entries(UNITS).filter(([, u]) => u.kind === kindOfUnit(asked.unit) && !u.offset).map(([label]) => ({ label, toSi: convert(1, label, asked.unit)! })),
     known: asked.symbol === 'v0' ? { ...known, v: 0 } : known,
     samples: [sample([1.3, 0.7]), sample([0.6, 1.9])],
     twins: [
       ...(rooted ? [{ value: truth ** 2, kind: 'root' as MistakeKind }] : []),
       // Gravity left out of m · g · h. Otherwise it looks like a slipped decimal point.
       ...(setup.template.id === 'lift' ? [truth / known.g, truth * known.g].map((value) => ({ value, kind: 'missing' as MistakeKind })) : []),
+      // Degrees Celsius put straight into the formula.
+      ...(setup.template.id === 'heating' && ['V1', 'V2'].includes(asked.symbol) ? [{ value: template.solve({ ...known, [asked.symbol]: undefined!, T1: known.T1 - 273.15, T2: known.T2 - 273.15 })![asked.symbol], kind: 'unit' as MistakeKind }] : []),
     ],
     squareRatio: squared && squared !== asked.symbol ? all[squared] : undefined,
     signHint: 'Go through your line and ask for each number: does it point forward or back, does it add or take away?',
-    solution: [template.formulas[asked.symbol], `$${asked.symbol.replace('0', '_0').replace('ρ', '\\rho')} = ${Number(all[asked.symbol].toPrecision(3))}${latexUnit(asked.unit)}$`].filter(Boolean),
+    solution: [template.formulas[asked.symbol], `$${tex(asked.symbol)} = ${Number(all[asked.symbol].toPrecision(3))}${asked.unit === 'pH' ? '' : latexUnit(asked.unit)}$`].filter(Boolean),
   }
 }
 
@@ -266,9 +289,11 @@ export function checkWorking(problem: Problem, working: Working): Checked | null
   for (const { setup, own, task } of versions) {
     const base = own.asked.unit
     const substitution = substitutionIn(working, task.target, base)
-    const fits = task.units.some((u) => u.label === working.unit)
-    let { result } = working
-    let unit = fits ? working.unit : base
+    // A result in °C is turned into kelvin, the only scale the formulas know.
+    const warm = UNITS[working.unit]?.offset !== undefined && kindOfUnit(working.unit) === kindOfUnit(base)
+    const fits = warm || base === 'pH' || task.units.some((u) => u.label === working.unit)
+    let result = warm && working.result ? String(convert(Number(working.result.replace(',', '.')), working.unit, base)) : working.result
+    let unit = fits && !warm && base !== 'pH' ? working.unit : base
     const size = task.target === 'a' && task.known.a < 0
     if (!result) {
       const value = substitution ? chain(substitution, task.target, task.known)?.at(-1) : solveFor(working.formulas.at(-1) ?? '', task.target, task.known)

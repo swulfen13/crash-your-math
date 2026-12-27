@@ -1,6 +1,7 @@
 import { atomKinds } from '../library/atoms'
+import { bondKinds } from '../library/bonds'
 import { activity, anions, cations, type Ion } from '../library/ions'
-import { atomTask, metalTask, saltTask, type CountTask } from './tasks'
+import { atomTask, bondTask, metalTask, saltTask, type CountTask } from './tasks'
 import { kindOf } from './understand'
 
 /** Counts are null when the notes name the problem but not all numbers. */
@@ -50,6 +51,14 @@ function readAtom(text: string): CountNotes | null {
   return { task, counts: counts.every((c) => c !== null) ? counts : null }
 }
 
+function readBond(text: string): CountNotes | null {
+  if (!/lone pair|bonding pair|electron pair|electron dot|lewis|elektronenpaar|elektronenpunkt/i.test(text)) return null
+  const bond = bondKinds.find((b) => new RegExp(`(?<![A-Za-z])${b.formula}(?![A-Za-z\\d])`).test(text)) ?? bondKinds.find((b) => new RegExp(`(?<!\\p{L})${b.name}(?!\\p{L})`, 'iu').test(text))
+  if (!bond) return null
+  const counts = ['(?:bonding|shared|bindende[sn]?)', '(?:lone|free|freie[sn]?|nicht\\s?bindende[sn]?)'].map((w) => lastMatch(text, new RegExp(`(\\d+)\\s*${w}|${w}[\\p{L}\\s]*[:=]\\s*(\\d+)`, 'giu'))).map((m) => (m ? Number(m[1] ?? m[2]) : null))
+  return { task: bondTask(bond), counts: counts.every((c) => c !== null) ? counts : null }
+}
+
 function readMetal(text: string): CountNotes | null {
   for (const line of text.split('\n').reverse()) {
     const left = line.split('->')[0]
@@ -87,5 +96,5 @@ function readSalt(text: string): CountNotes | null {
 /** Finds atoms, metals and salts in notes. Plain code, no AI. */
 export function readCharges(text: string): CountNotes | null {
   const clean = plain(text)
-  return readAtom(clean) ?? readMetal(clean) ?? readSalt(clean)
+  return readBond(clean) ?? readAtom(clean) ?? readMetal(clean) ?? readSalt(clean)
 }

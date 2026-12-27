@@ -1,7 +1,7 @@
 import { convert, kindOfUnit, templates, UNITS, type Given, type Template } from './problems'
 import { parseEquation, reactionOf, tasks, type ReactionTask } from './tasks'
 
-const WORDS = '[Dd]egrees?|[Gg]rad|[Mm]et(?:er|re)[ns]?|[Ll]it(?:er|re)[ns]?|[Ss]econds?|[Ss]ekunden?|[Mm]inutes?|[Mm]inuten?|[Hh]ours?|[Ss]tunden?|[Gg]rams?|[Gg]ramm|[Kk]ilograms?|[Kk]ilogramm|[Nn]ewtons?|[Vv]olts?|[Aa]mperes?|[Aa]mps?|[Oo]hms?|[Ww]atts?|[Jj]oules?|[Mm]oles?'
+const WORDS = '[Dd]egrees? [Cc]elsius|[Gg]rad [Cc]elsius|[Kk]elvins?|[Dd]egrees?|[Gg]rad|[Mm]et(?:er|re)[ns]?|[Ll]it(?:er|re)[ns]?|[Ss]econds?|[Ss]ekunden?|[Mm]inutes?|[Mm]inuten?|[Hh]ours?|[Ss]tunden?|[Gg]rams?|[Gg]ramm|[Kk]ilograms?|[Kk]ilogramm|[Nn]ewtons?|[Vv]olts?|[Aa]mperes?|[Aa]mps?|[Oo]hms?|[Ww]atts?|[Jj]oules?|[Mm]oles?'
 const SIGNS = Object.keys(UNITS)
   .flatMap((u) => [u, u.replace('²', '^2').replace('³', '^3'), u.replace('²', '2').replace('³', '3'), u.replace('L', 'l'), u.toLowerCase() === 'km/h' ? 'kmh' : u])
   .filter((u, i, all) => all.indexOf(u) === i)
@@ -11,7 +11,7 @@ const SIGNS = Object.keys(UNITS)
 const NUMBER_WITH_UNIT = new RegExp(`(-?\\d+(?:[.,]\\d+)?)\\s*(${SIGNS}|${WORDS})(?![\\p{L}\\d²³/])`, 'gu')
 
 const SPELLED: [RegExp, string][] = [
-  [/^kmh$/i, 'km/h'], [/^(degrees?|grad)$/i, '°'], [/^met(er|re)[ns]?$/i, 'm'], [/^lit(er|re)[ns]?$/i, 'L'], [/^(seconds?|sekunden?)$/i, 's'], [/^(minutes?|minuten?)$/i, 'min'],
+  [/celsius$/i, '°C'], [/^kelvins?$/i, 'K'], [/^kmh$/i, 'km/h'], [/^(degrees?|grad)$/i, '°'], [/^met(er|re)[ns]?$/i, 'm'], [/^lit(er|re)[ns]?$/i, 'L'], [/^(seconds?|sekunden?)$/i, 's'], [/^(minutes?|minuten?)$/i, 'min'],
   [/^(hours?|stunden?)$/i, 'h'], [/^(grams?|gramm)$/i, 'g'], [/^kilogram(s|m)?$/i, 'kg'], [/^newtons?$/i, 'N'], [/^volts?$/i, 'V'], [/^amp(ere)?s?$/i, 'A'], [/^ohms?$/i, 'Ω'], [/^watts?$/i, 'W'], [/^joules?$/i, 'J'], [/^moles?$/i, 'mol'],
 ]
 
@@ -23,6 +23,15 @@ export function normalUnit(unit: string): string {
 
 /** English and German words that point to a kind of problem. Order matters. */
 const KINDS: [Template['id'], RegExp][] = [
+  ['ph', /\bpH\b|pH-?[Ww]ert/],
+  ['titration', /neutrali[sz]|titrat|titrier/i],
+  ['heating', /(?=[\s\S]*(?:gas|\bair\b|luft|balloon|ballon|piston|kolben))(?=[\s\S]*(?:°C|\d\s*K\b|kelvin|celsius|temperatur))/i],
+  ['gas', /\bpressure|\bdruck\b|\d\s*(?:bar|k?Pa|hPa|atm)\b/],
+  ['seesaw', /see-?saw|wippe/i],
+  ['lever', /\blever\b|\bhebel/i],
+  ['pendulum', /pendulum|pendel|\bswings?\b|schwingt/i],
+  ['slope', /\bslope|\bincline|schiefe[nr]? ebene|\bam hang\b|\brampe?\b|slides? down/i],
+  ['collision', /collision|collide|crash(?:es)? into|hits a (?:standing|parked)|stick together|zusammensto(?:ß|ss)|prallt|fährt auf ein/i],
   ['density', /densit|dichte|g\/cm|kg\/m(³|\^?3)/i],
   ['molar', /molar mass|molare[nr]? masse|g\/mol/i],
   ['solution', /mol\b|mol\/l|concentration|konzentration|stoffmenge/i],
@@ -40,6 +49,12 @@ const KINDS: [Template['id'], RegExp][] = [
 
 /** What the question asks for: the kind of unit of the wanted quantity. */
 const QUESTIONS: [RegExp, string][] = [
+  [/(which|[Ww]hat)( is the)? pH|[Ww]elche[nr]? pH/, 'pH'],
+  [/(how much|which|what|how high)( is the)? (\w+ )?pressure|welche[rn]? (\w+ )?druck|wie (hoch|groß) ist der druck/i, 'pressure'],
+  [/(which|what)( is the)? (\w+ )?temperature|how (hot|warm)|welche temperatur|wie (heiß|warm)/i, 'temperature'],
+  [/how long (must|should|is|does) (the|a|its) (pendulum|rope|string)[^.?]*( be)?\?|wie lang (ist|muss)/i, 'length'],
+  [/(which|what)( is the)? (swing )?period|welche (schwingungs|perioden)dauer/i, 'time'],
+  [/where (must|should|does)|wo muss/i, 'length'],
   [/how (hard|strongly)|(which|what)( is the| was the)? (de|ac)celeration|wie stark (bremst|muss|beschleunigt)|welche (beschleunigung|verzögerung|bremsbeschleunigung)|(find|calculate) the (de|ac)celeration/i, 'acceleration'],
   [/(how much|which|what)( is the)? (\w+ )?current|welcher strom|wie viel strom|welche stromstärke|stromstärke\?/i, 'current'],
   [/(how much|which|what)( is the)? (\w+ )?resistance|welche[rn]? widerstand/i, 'resistance'],
@@ -51,12 +66,12 @@ const QUESTIONS: [RegExp, string][] = [
   [/(which|what)( is the)? (\w+ )?density|welche dichte/i, 'density'],
   [/(which|what)( is the)? molar mass|welche molare masse/i, 'molar mass'],
   [/how heavy|how many (g|kg|grams|kilograms)\b|(which|what)( is the)? (\w+ )?mass|how much does .* weigh|wie schwer|welche masse|wie ?viele? (g|kg|gramm|kilogramm)\b/i, 'mass'],
-  [/how fast|(what|which)( is the| was the)? (\w+ )?(speed|velocity)|wie schnell|welche (\w+)?geschwindigkeit/i, 'speed'],
+  [/how fast|(what|which)( is the| was the)? (\w+ )?(speed|velocity)|wie schnell|welche (\w+ ?)?geschwindigkeit/i, 'speed'],
   [/how long|how much time|how many (seconds|minutes|hours)|wie lange?\b|welche zeit/i, 'time'],
   [/how far|how high|(what|which)( is the)? (\w+ )?(distance|height|stretch)|wie weit|wie hoch|welche (strecke|höhe)|wie lang ist/i, 'length'],
   [/(what|which)( is the)? (\w+ )?concentration|welche (\w+)?konzentration|how concentrated/i, 'concentration'],
   [/how many mol|(what|which) amount|wie viele? mol|welche stoffmenge/i, 'amount'],
-  [/how much|how many (ml|l|lit)|(what|which)( is the)? volume|wie ?viele? (ml|l|lit)|wie ?viel|welches volumen/i, 'volume'],
+  [/how much|how many (ml|l|lit)|(what|which)( is the)? (\w+ )?volume|how big|wie groß|wie ?viele? (ml|l|lit)|wie ?viel|welches volumen/i, 'volume'],
 ]
 
 export function findReaction(text: string): { task: ReactionTask; coefficients: number[] } | null {
@@ -82,13 +97,23 @@ export const kindOf = (text: string) => templates.find((t) => text.includes(t.ti
 
 export function askedIn(text: string, template: Template): string | null {
   const wanted = QUESTIONS.find(([re]) => re.test(text))?.[1]
-  return template.quantities.find((q) => kindOfUnit(q.unit) === wanted && q.symbol !== 'g')?.symbol ?? null
+  // With two of a kind, the second one is wanted: the text names the first one with its value.
+  return template.quantities.findLast((q) => kindOfUnit(q.unit) === wanted && q.symbol !== 'g')?.symbol ?? null
 }
+
+/** 2·10⁻³ becomes 0.002. */
+const withoutPowers = (text: string) =>
+  text.replace(/(?:(\d+(?:[.,]\d+)?)\s*[·*x×]\s*)?10(?:\^\(?(-?\d+)\)?|(⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+))/g, (_, front: string | undefined, plain: string | undefined, raised: string | undefined) => {
+    const power = plain ?? raised!.replace('⁻', '-').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (d) => String('⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(d)))
+    return String(Number(`${front?.replace(',', '.') ?? 1}e${power}`))
+  })
 
 /** Numbers with a unit, each given to the first free quantity that has this unit. */
 export function givenIn(text: string, template: Template, asked: string | null): Given[] {
   const given: Given[] = []
-  for (const m of text.matchAll(NUMBER_WITH_UNIT)) {
+  const ph = template.id === 'ph' && asked !== 'p' ? /pH[^\d.?!]{0,16}(\d+(?:[.,]\d+)?)/.exec(text) : null
+  if (ph) given.push({ symbol: 'p', value: Number(ph[1].replace(',', '.')), unit: 'pH' })
+  for (const m of withoutPowers(text).matchAll(NUMBER_WITH_UNIT)) {
     const unit = normalUnit(m[2])
     const q = template.quantities.find((x) => convert(1, unit, x.unit) !== null && x.symbol !== asked && !given.some((g) => g.symbol === x.symbol))
     if (q) given.push({ symbol: q.symbol, value: Number(m[1].replace(',', '.')), unit })

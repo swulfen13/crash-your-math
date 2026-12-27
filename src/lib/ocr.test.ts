@@ -28,7 +28,7 @@ it('trusts a reading only when every number was found', () => {
 it('reads its own library text back, for every kind and every wanted quantity', () => {
   for (const t of templates)
     for (const asked of Object.keys(t.formulas)) {
-      const text = [t.title, ...t.quantities.filter((q) => q.symbol !== asked).map((q) => `${q.symbol} = 5 ${q.unit}`), `${asked} = ?`].join('\n')
+      const text = [t.title, ...t.quantities.filter((q) => q.symbol !== asked).map((q) => `${q.symbol} = 0.5 ${q.unit}`), `${asked} = ?`].join('\n')
       const notes = readNotes(text)
       if (notes?.type !== 'problem') throw new Error(text)
       expect(notes.problem, text).toMatchObject({ template: t.id, asked })

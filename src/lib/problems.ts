@@ -17,10 +17,12 @@ export type TemplateId =
   | 'force' | 'spring' | 'lift'
   | 'ohm' | 'power'
   | 'density' | 'molar' | 'solution'
+  | 'collision' | 'seesaw' | 'lever' | 'pendulum' | 'slope'
+  | 'gas' | 'heating' | 'titration' | 'ph'
 
 export interface Template {
   id: TemplateId
-  topic: 'Motion' | 'Forces and energy' | 'Electricity' | 'Matter'
+  topic: 'Motion' | 'Forces and energy' | 'Electricity' | 'Matter' | 'Gases' | 'Acids and bases'
   title: string
   /** What happens, in plain words and without a formula. */
   explain: string[]
@@ -38,7 +40,19 @@ const has = (k: Values, ...symbols: string[]) => symbols.every((s) => k[s] !== u
 /** For everything of the form total = a · b. */
 const product = (total: string, a: string, b: string) => (k: Values): Values | null =>
   has(k, a, b) ? { [a]: k[a], [b]: k[b], [total]: k[a] * k[b] } : has(k, total, a) ? { [total]: k[total], [a]: k[a], [b]: k[total] / k[a] } : has(k, total, b) ? { [total]: k[total], [b]: k[b], [a]: k[total] / k[b] } : null
-const tex = (symbol: string) => symbol.replace('ρ', '\\rho')
+export const tex = (symbol: string) => (symbol === 'p' ? '\\mathrm{pH}' : symbol.replace('ρ', '\\rho').replace(/([012])/, '_$1'))
+export const prettySymbol = (symbol: string) => (symbol === 'p' ? 'pH' : symbol.replace(/[012]/, (d) => '₀₁₂'[Number(d)]))
+/** For everything of the form a · b = c · d. Three values fix the fourth. */
+const sameProduct = (a: string, b: string, c: string, d: string) => (k: Values): Values | null => {
+  const symbols = [a, b, c, d]
+  const known = symbols.filter((s) => k[s] !== undefined)
+  if (known.length < 3) return null
+  const missing = symbols.find((s) => k[s] === undefined) ?? d
+  const [partner, x, y] = { [a]: [b, c, d], [b]: [a, c, d], [c]: [d, a, b], [d]: [c, a, b] }[missing]!
+  return { ...k, [missing]: (k[x] * k[y]) / k[partner] }
+}
+const sameProductFormulas = (a: string, b: string, c: string, d: string): Record<string, string> =>
+  Object.fromEntries([[a, b, c, d], [b, a, c, d], [c, d, a, b], [d, c, a, b]].map(([wanted, partner, x, y]) => [wanted, `$${tex(wanted)} = \\frac{${tex(x)} \\cdot ${tex(y)}}{${tex(partner)}}$`]))
 const productFormulas = (total: string, a: string, b: string): Record<string, string> => ({
   [total]: `$${tex(total)} = ${tex(a)} \\cdot ${tex(b)}$`,
   [a]: `$${tex(a)} = \\frac{${tex(total)}}{${tex(b)}}$`,
@@ -257,12 +271,150 @@ export const templates: Template[] = [
     solve: product('n', 'c', 'V'),
     formulas: productFormulas('n', 'c', 'V'),
   },
+  {
+    id: 'collision',
+    topic: 'Motion',
+    title: 'Crashing and sticking together',
+    explain: ['The moving car has to share its motion with the standing one.', 'The heavier the standing car, the slower both roll on.'],
+    quantities: [
+      { symbol: 'm1', name: 'mass of the moving car', unit: 'kg' },
+      { symbol: 'v1', name: 'speed before the crash', unit: 'm/s', alt: 'km/h' },
+      { symbol: 'm2', name: 'mass of the standing car', unit: 'kg' },
+      { symbol: 'v', name: 'speed after the crash', unit: 'm/s', alt: 'km/h' },
+    ],
+    solve: (k) => {
+      if (!has(k, 'm1', 'm2')) return null
+      const share = k.m1 / (k.m1 + k.m2)
+      return has(k, 'v1') ? { ...k, v: k.v1 * share } : has(k, 'v') ? { ...k, v1: k.v / share } : null
+    },
+    formulas: { v: '$v = \\frac{m_1 \\cdot v_1}{m_1 + m_2}$', v1: '$v_1 = \\frac{(m_1 + m_2) \\cdot v}{m_1}$' },
+  },
+  {
+    id: 'slope',
+    topic: 'Motion',
+    title: 'Sliding down a slope',
+    explain: ['Only a part of gravity pulls along the slope. The steeper it is, the bigger that part.', 'How heavy the box is does not matter here, because we ignore rubbing.'],
+    quantities: [
+      { symbol: 'a', name: 'acceleration', unit: 'm/s²' },
+      { symbol: 't', name: 'sliding time', unit: 's' },
+      { symbol: 'v', name: 'speed at the bottom', unit: 'm/s' },
+      { symbol: 'w', name: 'angle of the slope', unit: '°' },
+      { symbol: 's', name: 'length of the slope', unit: 'm', assumed: 10 },
+      { symbol: 'g', name: 'gravity', unit: 'm/s²', assumed: G },
+    ],
+    solve: (k) => {
+      if (!has(k, 'w', 'g') || k.w >= 90) return null
+      const a = k.g * Math.sin(rad(k.w))
+      const s = k.s ?? (has(k, 't') ? (a * k.t ** 2) / 2 : has(k, 'v') ? k.v ** 2 / (2 * a) : null)
+      return s === null ? null : { a, s, w: k.w, g: k.g, t: Math.sqrt((2 * s) / a), v: Math.sqrt(2 * a * s) }
+    },
+    formulas: { a: '$a = g \\cdot \\sin(w)$', t: '$t = \\sqrt{\\frac{2s}{g \\cdot \\sin(w)}}$', v: '$v = \\sqrt{2 \\cdot g \\cdot s \\cdot \\sin(w)}$' },
+  },
+  {
+    id: 'pendulum',
+    topic: 'Motion',
+    title: 'Swinging on a pendulum',
+    explain: ['A longer pendulum needs more time for one swing there and back.', 'How heavy it is does not matter.'],
+    quantities: [
+      { symbol: 'T', name: 'time for one swing', unit: 's' },
+      { symbol: 'l', name: 'length', unit: 'm' },
+      { symbol: 'g', name: 'gravity', unit: 'm/s²', assumed: G },
+    ],
+    solve: (k) => {
+      if (!has(k, 'g')) return has(k, 'T', 'l') ? { ...k, g: (4 * Math.PI ** 2 * k.l) / k.T ** 2 } : null
+      if (has(k, 'l')) return { ...k, T: 2 * Math.PI * Math.sqrt(k.l / k.g) }
+      return has(k, 'T') ? { ...k, l: (k.g * k.T ** 2) / (4 * Math.PI ** 2) } : null
+    },
+    formulas: { T: '$T = 2\\pi \\sqrt{\\frac{l}{g}}$', l: '$l = \\frac{g \\cdot T^2}{4\\pi^2}$', g: '$g = \\frac{4\\pi^2 \\cdot l}{T^2}$' },
+  },
+  {
+    id: 'seesaw',
+    topic: 'Forces and energy',
+    title: 'Balancing a seesaw',
+    explain: ['Someone light can balance someone heavy by sitting further out.', 'What counts on each side is mass times distance from the middle.'],
+    quantities: [
+      { symbol: 'm1', name: 'mass on the left', unit: 'kg' },
+      { symbol: 'r1', name: 'distance on the left', unit: 'm', alt: 'cm' },
+      { symbol: 'm2', name: 'mass on the right', unit: 'kg' },
+      { symbol: 'r2', name: 'distance on the right', unit: 'm', alt: 'cm' },
+    ],
+    solve: sameProduct('m1', 'r1', 'm2', 'r2'),
+    formulas: sameProductFormulas('m1', 'r1', 'm2', 'r2'),
+  },
+  {
+    id: 'lever',
+    topic: 'Forces and energy',
+    title: 'Using a lever',
+    explain: ['A long arm makes a small force strong.', 'What counts on each side is force times distance from the turning point.'],
+    quantities: [
+      { symbol: 'F1', name: 'force on the left', unit: 'N' },
+      { symbol: 'r1', name: 'arm on the left', unit: 'm', alt: 'cm' },
+      { symbol: 'F2', name: 'force on the right', unit: 'N' },
+      { symbol: 'r2', name: 'arm on the right', unit: 'm', alt: 'cm' },
+    ],
+    solve: sameProduct('F1', 'r1', 'F2', 'r2'),
+    formulas: sameProductFormulas('F1', 'r1', 'F2', 'r2'),
+  },
+  {
+    id: 'gas',
+    topic: 'Gases',
+    title: 'Squeezing a gas',
+    explain: ['Less room means the particles hit the walls more often. The pressure goes up.', 'The temperature stays the same here.'],
+    quantities: [
+      { symbol: 'p1', name: 'pressure before', unit: 'bar' },
+      { symbol: 'V1', name: 'volume before', unit: 'L' },
+      { symbol: 'p2', name: 'pressure after', unit: 'bar' },
+      { symbol: 'V2', name: 'volume after', unit: 'L' },
+    ],
+    solve: sameProduct('p1', 'V1', 'p2', 'V2'),
+    formulas: sameProductFormulas('p1', 'V1', 'p2', 'V2'),
+  },
+  {
+    id: 'heating',
+    topic: 'Gases',
+    title: 'Heating a gas',
+    explain: ['Warm particles are faster and need more room. The pressure stays the same here.', 'It only works with kelvin, because 0 K is where the motion really stops.'],
+    quantities: [
+      { symbol: 'V1', name: 'volume before', unit: 'L' },
+      { symbol: 'T1', name: 'temperature before', unit: 'K' },
+      { symbol: 'T2', name: 'temperature after', unit: 'K' },
+      { symbol: 'V2', name: 'volume after', unit: 'L' },
+    ],
+    solve: sameProduct('V1', 'T2', 'V2', 'T1'),
+    formulas: sameProductFormulas('V1', 'T2', 'V2', 'T1'),
+  },
+  {
+    id: 'titration',
+    topic: 'Acids and bases',
+    title: 'Mixing acid and base',
+    explain: ['Every bit of base cancels one bit of acid. When none is left over, the mix is neutral.', 'This holds for acids and bases that pass on one H⁺ each, like HCl and NaOH.'],
+    quantities: [
+      { symbol: 'c1', name: 'concentration of the acid', unit: 'mol/L' },
+      { symbol: 'V1', name: 'volume of the acid', unit: 'L', alt: 'mL' },
+      { symbol: 'c2', name: 'concentration of the base', unit: 'mol/L' },
+      { symbol: 'V2', name: 'volume of the base', unit: 'L', alt: 'mL' },
+    ],
+    solve: sameProduct('c1', 'V1', 'c2', 'V2'),
+    formulas: sameProductFormulas('c1', 'V1', 'c2', 'V2'),
+  },
+  {
+    id: 'ph',
+    topic: 'Acids and bases',
+    title: 'pH of an acid',
+    explain: ['The pH says how much H⁺ is in the water. More H⁺ means a smaller pH.', 'Ten times as much H⁺ lowers the pH by exactly 1. This holds for strong acids.'],
+    quantities: [
+      { symbol: 'p', name: 'pH value', unit: 'pH' },
+      { symbol: 'c', name: 'concentration of H⁺', unit: 'mol/L' },
+    ],
+    solve: (k) => (has(k, 'c') ? { c: k.c, p: -Math.log10(k.c) } : has(k, 'p') ? { p: k.p, c: 10 ** -k.p } : null),
+    formulas: { p: '$\\mathrm{pH} = -\\log(c)$', c: '$c = 10^{-\\mathrm{pH}}$' },
+  },
 ]
 
 export const templateById = (id: unknown) => templates.find((t) => t.id === id)
 
 /** Units we understand. Units of the same kind can be converted into each other. */
-export const UNITS: Record<string, { kind: string; factor: number }> = {}
+export const UNITS: Record<string, { kind: string; factor: number; /** Added after the factor; only for °C. */ offset?: number }> = {}
 const units = (kind: string, list: Record<string, number>) => {
   for (const [label, factor] of Object.entries(list)) UNITS[label] = { kind, factor }
 }
@@ -284,12 +436,18 @@ units('voltage', { V: 1, kV: 1000, mV: 0.001 })
 units('current', { A: 1, mA: 0.001 })
 units('resistance', { Ω: 1, kΩ: 1000 })
 units('power', { W: 1, kW: 1000 })
+units('pressure', { bar: 1, Pa: 0.00001, hPa: 0.001, kPa: 0.01, atm: 1.01325 })
+units('temperature', { K: 1 })
+UNITS['°C'] = { kind: 'temperature', factor: 1, offset: 273.15 }
+units('pH', { pH: 1 })
+/** The pH has no unit. Inside it is called pH, on screen it stays empty. */
+export const showUnit = (unit: string) => (unit === 'pH' ? '' : unit)
 
 export const kindOfUnit = (unit: string): string | undefined => UNITS[unit]?.kind
 /** Null when the two units measure different things. */
 export function convert(value: number, from: string, to: string): number | null {
   const [a, b] = [UNITS[from], UNITS[to]]
-  return a && b && a.kind === b.kind ? (value * a.factor) / b.factor : null
+  return a && b && a.kind === b.kind ? (value * a.factor + (a.offset ?? 0) - (b.offset ?? 0)) / b.factor : null
 }
 
 export interface Given {
@@ -323,7 +481,7 @@ export function setUp(problem: Problem, otherUnits = false): Setup | null {
   const said = new Map<string, Given>()
   for (const g of problem.given) {
     const q = template.quantities.find((x) => x.symbol === g.symbol)
-    const value = q ? convert(Math.abs(g.value), g.unit, q.unit) : null
+    const value = q ? convert(UNITS[g.unit]?.offset ? g.value : Math.abs(g.value), g.unit, q.unit) : null
     if (!q || value === null || q === asked || known[q.symbol] !== undefined) continue
     if (!(value > 0 && value <= 1e9)) continue
     known[q.symbol] = value

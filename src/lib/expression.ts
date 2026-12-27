@@ -3,30 +3,33 @@ import type { Env } from './tasks'
 /** Reads a line of maths the way a student writes it. Returns null instead of guessing. */
 type Token = { type: 'num'; value: number } | { type: 'name' | 'op'; value: string }
 
-const SPECIAL: Record<string, string> = { '₀': '0', '½': '(1/2)', '²': '^2', '³': '^3' }
+const SPECIAL: Record<string, string> = { '₀': '0', '₁': '1', '₂': '2', '½': '(1/2)' }
+const RAISED = '⁰¹²³⁴⁵⁶⁷⁸⁹'
 /** Functions become one character, so their letters are never mistaken for quantities. Angles are in degrees. */
 const FUNCTIONS: Record<string, (deg: number) => number> = {
   σ: (d) => Math.sin((d * Math.PI) / 180),
   κ: (d) => Math.cos((d * Math.PI) / 180),
   τ: (d) => Math.tan((d * Math.PI) / 180),
+  λ: Math.log10,
 }
-const shortNames = (text: string) => text.replace(/sqrt/gi, '√').replace(/sin/gi, 'σ').replace(/cos/gi, 'κ').replace(/tan/gi, 'τ')
+const shortNames = (text: string) => text.replace(/sqrt/gi, '√').replace(/log(?:_?10(?=\s*\()|₁₀)?|lg/gi, 'λ').replace(/pi/gi, 'π').replace(/sin/gi, 'σ').replace(/cos/gi, 'κ').replace(/tan/gi, 'τ')
 const V0 = /v\s*_?[0₀]/g
 
 function tokenize(text: string): Token[] | null {
   const src = shortNames(text)
     .replace(/°/g, '')
-    .replace(/[₀½²³]/g, (c) => SPECIAL[c])
+    .replace(/⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (run) => `^${[...run].map((c) => (c === '⁻' ? '-' : RAISED.indexOf(c))).join('')}`)
+    .replace(/[₀₁₂½]/g, (c) => SPECIAL[c])
     .replace(/[−–]/g, '-')
     .replace(/[·×⋅]/g, '*')
     .replace(/[÷:]/g, '/')
     .replace(/(\d),(\d)/g, '$1.$2')
   const tokens: Token[] = []
-  const re = /\s*(?:(\d+(?:\.\d+)?|\.\d+)|(v_?0|[a-zA-Zρ])|([-+*/^()√σκτ]))/y
+  const re = /\s*(?:(\d+(?:\.\d+)?|\.\d+)|(v_?0|[a-zA-Z][12]|[a-zA-Zρπ])|([-+*/^()√σκτλ]))/y
   while (re.lastIndex < src.trimEnd().length) {
     const m = re.exec(src)
     if (!m) return null
-    if (m[1]) tokens.push({ type: 'num', value: Number(m[1]) })
+    if (m[1]) tokens.push({ type: 'num', value: /^3\.14\d*$/.test(m[1]) ? Math.PI : Number(m[1]) })
     else if (m[2]) tokens.push({ type: 'name', value: m[2].replace('_', '') })
     else tokens.push({ type: 'op', value: m[3] })
   }
@@ -57,7 +60,7 @@ export function evaluate(text: string, env: Env): number | null {
   // "2a" binds tighter than "/", so v²/2a means v²/(2a), as it does on paper.
   function adjacent(): number {
     let left = power()
-    while (tokens![i]?.type === 'name' || isOp('(', '√', 'σ', 'κ', 'τ')) left *= power()
+    while (tokens![i]?.type === 'name' || isOp('(', '√', 'σ', 'κ', 'τ', 'λ')) left *= power()
     return left
   }
   function power(): number {
@@ -70,6 +73,7 @@ export function evaluate(text: string, env: Env): number | null {
   function atom(): number {
     const t = tokens![i++]
     if (t?.type === 'num') return t.value
+    if (t?.type === 'name' && t.value === 'π') return Math.PI
     if (t?.type === 'name' && t.value in env) return env[t.value]
     if (t?.type === 'op' && t.value === '√') return Math.sqrt(atom())
     if (t?.type === 'op' && t.value in FUNCTIONS) return FUNCTIONS[t.value](isOp('(') ? atom() : adjacent())

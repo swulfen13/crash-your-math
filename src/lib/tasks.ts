@@ -1,5 +1,6 @@
 // The server function reads this file too, so imports need the .js ending.
 import { atomKind, MAX_PROTONS } from '../library/atoms.js'
+import { bondKinds, rightPairs, type BondKind } from '../library/bonds.js'
 import { chargeMark, findIon, ionLabel, type Ion } from '../library/ions.js'
 import { atomsIn, moleculeOf, type Molecule } from '../library/molecules.js'
 import { reactions } from '../library/reactions.js'
@@ -78,8 +79,14 @@ export interface MetalTask extends TaskBase {
   ion: Ion
 }
 
+/** Share electron pairs until every atom has enough around it. */
+export interface BondTask extends TaskBase {
+  kind: 'bond'
+  bond: BondKind
+}
+
 /** Tasks answered with whole numbers. */
-export type CountTask = ReactionTask | AtomTask | SaltTask | MetalTask
+export type CountTask = ReactionTask | AtomTask | SaltTask | MetalTask | BondTask
 export type Task = NumericTask | CountTask
 
 export const MAX_COEFFICIENT = 20
@@ -104,6 +111,11 @@ export function termsOf(task: CountTask): Term[] {
         { ...one, label: 'protons', name: 'protons', max: MAX_PROTONS },
         { ...one, label: 'neutrons', name: 'neutrons', min: 0, max: 30 },
         { ...one, label: 'electrons', name: 'electrons', min: 0, max: 20 },
+      ]
+    case 'bond':
+      return [
+        { ...one, label: 'bonding pairs', name: 'bonding pairs', max: 12 },
+        { ...one, label: 'lone pairs', name: 'lone pairs', min: 0, max: 16 },
       ]
     case 'salt':
       return [task.cation, task.anion].map((i) => ({ ...one, label: ionLabel(i), name: ionLabel(i) }))
@@ -205,6 +217,26 @@ export function metalTask(metal: Ion, ion: Ion, id = 'metals', story = ''): Meta
     solution: [`$${times(a)}\\mathrm{${metal.formula}} + ${times(b)}${texIon(ion)} \\rightarrow ${times(a)}${texIon(metal)} + ${times(b)}\\mathrm{${ion.formula}}$`, `${a * metal.charge} electrons are given and ${a * metal.charge} are taken.`],
     metal,
     ion,
+  }
+}
+
+const sub = (f: string) => f.replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[Number(d)])
+export function bondTask(bond: BondKind, id = 'bond'): BondTask {
+  const { electrons, bonding, lone } = rightPairs(bond)
+  const many = (n: number, word: string) => `${n} ${word} pair${n === 1 ? '' : 's'}`
+  return {
+    kind: 'bond',
+    id,
+    topic: 'Bonds',
+    title: `Hold ${bond.name} together`,
+    story: `Atoms in ${sub(bond.formula)} share pairs of electrons. How many bonding pairs and how many lone pairs does the molecule have in total?`,
+    given: [],
+    solution: [
+      `The atoms bring ${electrons} outer electrons, so there are ${electrons / 2} pairs.`,
+      `Every atom wants 8 electrons around it, hydrogen only 2. That needs ${many(bonding, 'bonding')}.`,
+      `${electrons / 2} − ${bonding} = ${lone}, so ${many(lone, 'lone')} ${lone === 1 ? 'is' : 'are'} left.`,
+    ],
+    bond,
   }
 }
 
@@ -342,6 +374,10 @@ export const tasks: Task[] = [
   atomTask(12, 24, 2, 'magnesium-ion'),
   atomTask(17, 35, -1, 'chloride'),
   atomTask(8, 16, -2, 'oxide'),
+  ...(['H2O', 'NH3', 'CO2', 'N2', 'O2', 'CH4'] as const).map((f) => {
+    const bond = bondKinds.find((b) => b.formula === f)!
+    return bondTask(bond, `bond-${bond.name.replace(' ', '-')}`)
+  }),
   saltTask(findIon('Mg', 2), findIon('Cl', -1), 'magnesium-chloride'),
   saltTask(findIon('Al', 3), findIon('O', -2), 'aluminium-oxide'),
   saltTask(findIon('Na', 1), findIon('S', -2), 'sodium-sulfide'),

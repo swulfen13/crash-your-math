@@ -3,10 +3,12 @@ import { formatNumber } from '../lib/format'
 import { playbackSeconds, type Run } from '../lib/simulate'
 import type { Task } from '../lib/tasks'
 import { AtomScene } from './scenes/AtomScene'
+import { BondScene } from './scenes/BondScene'
 import { FallScene } from './scenes/FallScene'
 import { HeightScene } from './scenes/HeightScene'
 import { KickScene } from './scenes/KickScene'
 import { LampScene } from './scenes/LampScene'
+import { LawScene } from './scenes/LawScene'
 import { LoadScene } from './scenes/LoadScene'
 import { MetalScene } from './scenes/MetalScene'
 import { ReactionScene } from './scenes/ReactionScene'
@@ -41,6 +43,7 @@ const LABELS: Record<Run['kind'], string> = {
   atom: 'Atom with a nucleus and electron shells',
   salt: 'Ions and their charges',
   metal: 'Metal atoms next to a solution with ions',
+  bond: 'Atoms that share electron pairs',
 }
 
 function readout(run: Run, t: number): string {
@@ -63,6 +66,8 @@ function readout(run: Run, t: number): string {
       return t < run.duration ? '' : `Protons: ${run.protons} · Neutrons: ${run.neutrons} · Electrons: ${run.electrons}`
     case 'salt':
       return t < run.duration ? '' : `Plus charges: ${run.counts[0] * run.cation.charge} · Minus charges: ${-run.counts[1] * run.anion.charge}`
+    case 'bond':
+      return t < run.duration ? '' : `Electrons used: ${run.used} · Brought by the atoms: ${run.available}`
     case 'metal':
       return t < run.duration || run.outcome === 'no_reaction' ? '' : `Electrons given: ${run.given} · Needed: ${run.needed}`
   }
@@ -123,11 +128,12 @@ export function Stage({ task, run, part, play, onEnd, cover }: Props) {
           {run.kind === 'kick' && <KickScene run={run} {...scene} />}
           {run.kind === 'height' && <HeightScene run={run} {...scene} />}
           {run.kind === 'fall' && <FallScene run={run} {...scene} />}
-          {run.kind === 'gauge' && (run.art === 'lamp' ? <LampScene run={run} {...scene} /> : <LoadScene run={run} {...scene} />)}
+          {run.kind === 'gauge' && (run.art === 'lamp' ? <LampScene run={run} {...scene} /> : ['balance', 'spring', 'lift'].includes(run.art) ? <LoadScene run={run} {...scene} /> : <LawScene run={run} {...scene} />)}
           {run.kind === 'volume' && <VolumeScene run={run} {...scene} />}
           {run.kind === 'reaction' && task?.kind === 'reaction' && <ReactionScene task={task} run={run} {...scene} />}
           {run.kind === 'atom' && <AtomScene run={run} {...scene} />}
           {run.kind === 'salt' && <SaltScene run={run} {...scene} />}
+          {run.kind === 'bond' && <BondScene run={run} {...scene} />}
           {run.kind === 'metal' && <MetalScene run={run} {...scene} />}
         </svg>
         {covered && <div aria-hidden className="sheet-fade absolute inset-0 grid place-items-center overflow-hidden bg-paper">{cover}</div>}

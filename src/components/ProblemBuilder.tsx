@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { templates, UNITS, kindOfUnit, type Template } from '../lib/problems'
+import { templates, UNITS, kindOfUnit, prettySymbol, showUnit, type Template } from '../lib/problems'
 import { atomKinds } from '../library/atoms'
+import { withSubscripts } from '../lib/format'
+import { bondKinds } from '../library/bonds'
 import { activity, anions, cations, ionLabel } from '../library/ions'
 import { reactions } from '../library/reactions'
 
@@ -8,6 +10,7 @@ const CHEMISTRY = [
   { id: 'reaction', title: 'Balance a reaction' },
   { id: 'atom', title: 'Build an atom or ion' },
   { id: 'salt', title: 'Make a salt from ions' },
+  { id: 'bond', title: 'Share electrons in a molecule' },
   { id: 'metal', title: 'Metal meets metal ions' },
 ]
 const topics = [...new Set(templates.map((t) => t.topic))]
@@ -71,11 +74,11 @@ function Numbers({ template, onBuild }: { template: Template; onBuild: (text: st
       <ul className="divide-y divide-grid border-y border-grid">
         {template.quantities.filter((q) => q.symbol !== asked).map((q) => (
           <li key={q.symbol} className="flex flex-wrap items-center justify-between gap-x-4 py-1.5">
-            <label htmlFor={`q-${q.symbol}`}>{q.name} <span className="font-hand text-xl">{q.symbol.replace('0', '₀')}</span></label>
+            <label htmlFor={`q-${q.symbol}`}>{q.name} <span className="font-hand text-xl">{prettySymbol(q.symbol)}</span></label>
             <span className="flex gap-2">
               <input id={`q-${q.symbol}`} inputMode="decimal" autoComplete="off" value={values[q.symbol] ?? ''} placeholder={q.assumed ? String(q.assumed) : ''} onChange={(e) => setValues({ ...values, [q.symbol]: e.target.value })} className="h-11 w-24 border-b-2 border-ink bg-transparent px-1 text-right font-hand text-2xl placeholder:text-soft" />
               <select aria-label={`Unit of ${q.name}`} value={units[q.symbol] ?? q.unit} onChange={(e) => setUnits({ ...units, [q.symbol]: e.target.value })} className={`${field} w-24`}>
-                {Object.keys(UNITS).filter((u) => kindOfUnit(u) === kindOfUnit(q.unit)).map((u) => <option key={u}>{u}</option>)}
+                {Object.keys(UNITS).filter((u) => kindOfUnit(u) === kindOfUnit(q.unit)).map((u) => <option key={u} value={u}>{showUnit(u) || 'no unit'}</option>)}
               </select>
             </span>
           </li>
@@ -98,14 +101,16 @@ function Chemistry({ kind, onBuild }: { kind: string; onBuild: (text: string) =>
     reaction: [reactions.map((r) => r.title)],
     atom: [particles.map((p) => p.label)],
     salt: [cations.map(ionLabel), anions.map(ionLabel)],
+    bond: [bondKinds.map((b) => `${b.name}, ${withSubscripts(b.formula)}`)],
     metal: [metals.map((m) => m.formula), metals.map(ionLabel)],
   }
-  const names: Record<string, string[]> = { reaction: ['Reaction'], atom: ['Particle'], salt: ['Plus ion', 'Minus ion'], metal: ['Metal', 'Ions in water'] }
+  const names: Record<string, string[]> = { reaction: ['Reaction'], atom: ['Particle'], salt: ['Plus ion', 'Minus ion'], bond: ['Molecule'], metal: ['Metal', 'Ions in water'] }
   const [picked, setPicked] = useState<number[]>(kind === 'metal' ? [0, 3] : [0, 0])
   const text = () => {
     const [a, b] = picked
     if (kind === 'reaction') return `${reactions[a].story}\n\n${reactions[a].equation}`
     if (kind === 'atom') return `${particles[a].text}\n\n`
+    if (kind === 'bond') return `How many bonding pairs and lone pairs does ${bondKinds[a].formula} have?\n\n`
     if (kind === 'salt') return `Which salt do ${ionLabel(cations[a])} and ${ionLabel(anions[b])} make?\n\n`
     return `${metals[a].name} lies in water with ${metals[b].name} ions.\n\n${metals[a].formula} + ${ionLabel(metals[b])} -> ${ionLabel(metals[a])} + ${metals[b].formula}`
   }

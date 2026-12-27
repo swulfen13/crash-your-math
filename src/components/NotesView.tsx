@@ -34,6 +34,7 @@ const ASK: Record<Exclude<Task['kind'], 'numeric'>, string> = {
   atom: 'Guess if you like, and write it down: 6 protons, 6 neutrons, 6 electrons.',
   salt: 'Write down a formula and watch the charges.',
   metal: '',
+  bond: 'Guess if you like, and write it down: 2 bonding pairs, 1 lone pair.',
   reaction: '',
 }
 

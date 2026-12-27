@@ -30,6 +30,15 @@ const right: [string, string][] = [
   ['litres and millilitres', 'How many mL of a 0.5 mol/L solution contain 0.1 mol of salt?\nV = n/c = 0.1/0.5 = 0.2 L = 200 mL'],
   ['millilitres first', 'How many mL of a 0.5 mol/L solution contain 0.1 mol of salt?\nV = 0.1/0.5 = 200 mL = 0.2 L'],
   ['German with a decimal comma', 'Wie viel mL einer Lösung mit c = 0,5 mol/L enthalten 0,1 mol Salz?\nV = n/c = 0,1/0,5 = 0,2 L'],
+  ['a crash with indices', 'A 1000 kg car hits a standing 1500 kg car at 20 m/s and they stick together. How fast are they after the crash?\nm₁·v₁ = (m₁+m₂)·v\nv = m₁·v₁/(m₁+m₂) = 1000·20/2500 = 8 m/s'],
+  ['a slope', 'A box slides down a slope of 30°. What is the acceleration?\na = g·sin(α) = 9.81·sin(30°) = 4.9 m/s²'],
+  ['a pendulum', 'A pendulum is 1 m long. How long does one swing take?\nT = 2π·√(l/g) = 2·3.14·√(1/9.81) = 2 s'],
+  ['a seesaw', 'A child of 30 kg sits 2 m from the middle of a seesaw. How far from the middle must a child of 40 kg sit?\nr2 = m1·r1/m2 = 30·2/40 = 1.5 m'],
+  ['pressure', 'A piston holds 6 L of air at 1 bar. It is squeezed to 2 L. What is the pressure?\np1·V1 = p2·V2\np2 = 1·6/2 = 3 bar'],
+  ['warm air in kelvin', '6 L of air are heated from 20 °C to 80 °C. What is the new volume?\nV2 = V1·T2/T1 = 6·353/293 = 7.2 L'],
+  ['acid and base', '20 mL of 0.1 mol/L hydrochloric acid are neutralised with 0.2 mol/L sodium hydroxide. How many mL are needed?\nV2 = c1·V1/c2 = 0.1·20/0.2 = 10 mL'],
+  ['pH', 'What is the pH of an acid with 0.01 mol/L H⁺?\npH = -log(c) = -log(0.01) = 2'],
+  ['pH with a power of ten', 'An acid has a pH of 3. What is the concentration?\nc = 10^-pH = 10⁻³ = 0.001 mol/L'],
   ['kilometres and hours', 'A car drives at a constant 90 km/h for 2 h. How far does it get?\ns = v·t = 90·2 = 180 km'],
   ['speeding up', 'A motorbike accelerates from rest with 4 m/s² for 5 s. How far does it get?\ns = a·t²/2 = 4·5²/2 = 50 m'],
   ['speeding up, only given lines', 'v = 20 m/s\nt = 5 s\na = ?\na = v/t = 20/5 = 4 m/s²'],
@@ -131,4 +140,16 @@ it('asks about forgotten gravity, not about the decimal point', () => {
   const notes = readNotes('How much energy does it take to lift 5 kg by 2 m?\n\nE = 5·2 = 10 J')
   if (notes?.type !== 'problem' || !notes.working) throw new Error('not read')
   expect(checkWorking(notes.problem, notes.working)?.check.firstWrong?.kind).toBe('missing')
+})
+
+it.each([
+  ['degrees Celsius left in', '6 L of air are heated from 20 °C to 80 °C. What is the new volume?\nV2 = V1·T2/T1 = 6·80/20 = 24 L', 'unit', 'too_big'],
+  ['pH without the minus', 'What is the pH of an acid with 0.01 mol/L H⁺?\npH = log(c) = -2', 'sign', 'upside_down'],
+  ['standing car forgotten', 'A 1000 kg car hits a standing 1500 kg car at 20 m/s and they stick together. How fast are they after the crash?\nv = m1·v1/m2 = 1000·20/1500 = 13.3 m/s', 'formula', 'too_big'],
+  ['sine forgotten', 'A box slides down a slope of 20°. What is the acceleration?\na = g = 9.81 m/s²', 'formula', 'too_big'],
+  ['volumes swapped', 'A piston holds 6 L of air at 1 bar. It is squeezed to 2 L. What is the pressure?\np2 = 1·2/6 = 0.33 bar', 'substitution', 'too_big'],
+])('new kinds find mistakes: %s', (_, text, kind, outcome) => {
+  const r = run(text)
+  expect(r.check.firstWrong?.kind).toBe(kind)
+  expect(r.run.outcome).toBe(outcome)
 })

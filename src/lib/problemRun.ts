@@ -5,6 +5,9 @@ import type { KickRun, RoadRun, VolumeRun } from './simulate'
 
 const SCALE: Titles = { too_small: 'Too light. The scale tips over.', just_right: 'The scale is level.', too_big: 'Too heavy. The scale tips over.', upside_down: 'Nothing weighs less than nothing.' }
 
+const TILT: Titles = { too_small: 'The left side goes down.', just_right: 'It is balanced.', too_big: 'The right side goes down.', upside_down: 'Nothing weighs less than nothing.' }
+const PISTON: Titles = { too_small: 'The piston sinks too low.', just_right: 'The piston stops at the mark.', too_big: 'The piston goes up too far.', upside_down: 'There is no room left for the gas.' }
+
 export interface FallRun {
   kind: 'fall'
   outcome: 'lands' | 'stops_in_air' | 'into_ground' | 'falls_up'
@@ -18,13 +21,16 @@ export interface FallRun {
 /** Shows one amount next to the right amount. */
 export interface GaugeRun {
   kind: 'gauge'
-  art: 'balance' | 'spring' | 'lift' | 'lamp'
+  art: 'balance' | 'spring' | 'lift' | 'lamp' | 'crash' | 'slope' | 'pendulum' | 'seesaw' | 'piston' | 'flame' | 'mix' | 'ph'
   outcome: 'too_small' | 'just_right' | 'too_big' | 'upside_down'
   duration: number
   /** 1 is the right amount. */
   ratio: number
   markLabel?: string
   quiet?: boolean
+  /** The values acted out, and the ones they are compared with. */
+  now: Values
+  was: Values
 }
 export type ProblemRun = RoadRun | KickRun | VolumeRun | FallRun | GaugeRun
 
@@ -35,6 +41,15 @@ const GAUGES: Partial<Record<TemplateId, { art: GaugeRun['art']; titles: Titles 
   power: { art: 'lamp', titles: { too_small: 'The lamp stays dim.', just_right: 'The lamp glows just right.', too_big: 'That is too much power for the lamp.', upside_down: 'The current runs backwards.' } },
   density: { art: 'balance', titles: SCALE },
   molar: { art: 'balance', titles: SCALE },
+  collision: { art: 'crash', titles: { too_small: 'After the crash they are too slow.', just_right: 'They roll on together, right on time.', too_big: 'After the crash they are too fast.', upside_down: 'The crash throws them backwards.' } },
+  slope: { art: 'slope', titles: { too_small: 'It does not reach the bottom in time.', just_right: 'It is right at the bottom.', too_big: 'It is already far past the bottom.', upside_down: 'It slides uphill.' } },
+  pendulum: { art: 'pendulum', titles: { too_small: 'It swings too fast.', just_right: 'It keeps the right rhythm.', too_big: 'It swings too slowly.', upside_down: 'It cannot swing backwards in time.' } },
+  seesaw: { art: 'seesaw', titles: TILT },
+  lever: { art: 'seesaw', titles: TILT },
+  gas: { art: 'piston', titles: PISTON },
+  heating: { art: 'flame', titles: PISTON },
+  titration: { art: 'mix', titles: { too_small: 'Still sour. There is acid left.', just_right: 'Neutral. Nothing is left over.', too_big: 'Too much. Now base is left over.', upside_down: 'There is nothing to pour.' } },
+  ph: { art: 'ph', titles: { too_small: 'That would be too sour.', just_right: 'Exactly the right pH.', too_big: 'That would not be sour enough.', upside_down: 'That is off the scale.' } },
 }
 const MOVING: Titles = { stops_at_line: 'It is right at the line.', stops_short: 'It does not get to the line in time.', stops_past: 'It is already past the line.', never_moves: 'It does not move at all.' }
 
@@ -87,6 +102,29 @@ export function reach(setup: Setup, x: number): number {
     case 'spring.k':
     case 'lift.m':
       return k[setup.asked.symbol] / x
+    case 'collision.v1':
+    case 'slope.a':
+      return x / k[setup.asked.symbol]
+    // A longer time or a higher speed at the end stands for more road.
+    case 'slope.t':
+    case 'slope.v':
+      return square / k[setup.asked.symbol] ** 2
+    case 'pendulum.l':
+      return Math.sign(x) * Math.sqrt(Math.abs(x) / k.l)
+    case 'pendulum.g':
+      return Math.sign(x) * Math.sqrt(k.g / Math.abs(x))
+    // What the left side does counts against the right side.
+    case 'seesaw.m1':
+    case 'seesaw.r1':
+    case 'lever.F1':
+    case 'lever.r1':
+    case 'titration.c1':
+    case 'titration.V1':
+    case 'gas.p2':
+    case 'heating.T1':
+      return k[setup.asked.symbol] / x
+    case 'ph.c':
+      return x > 0 ? -Math.log10(x) / k.p : -1
     default:
       return setup.template.id in GAUGES ? x / k[setup.asked.symbol] : x
   }
@@ -120,6 +158,22 @@ function sizeOf(setup: Setup, k: Values): number {
     case 'density':
     case 'molar':
       return k.m / was.m
+    case 'collision':
+      return k.v / was.v
+    case 'slope':
+      return k.a / was.a
+    case 'pendulum':
+      return k.T / was.T
+    case 'gas':
+    case 'heating':
+      return k.V2 / was.V2
+    // Always balanced, whatever changes: that is what the formula is for.
+    case 'seesaw':
+    case 'lever':
+    case 'titration':
+      return 1
+    case 'ph':
+      return k.p / was.p
   }
 }
 
@@ -179,8 +233,10 @@ export function playAnswer(setup: Setup, x: number): ProblemRun {
         kind: 'gauge',
         art: GAUGES[setup.template.id]!.art,
         outcome: size <= 0 ? 'upside_down' : ok ? 'just_right' : size < 1 ? 'too_small' : 'too_big',
-        duration: 3.5,
+        duration: GAUGES[setup.template.id]!.art === 'pendulum' ? 6 : 3.5,
         ratio: Number.isFinite(size) ? size : 1e6,
+        now: { ...k, [asked]: x },
+        was: k,
       }
   }
 }
@@ -251,6 +307,6 @@ export function playChange(setup: Setup, k: Values): ProblemRun {
         dots: Math.min(Math.max(Math.round((24 * k.n) / was.n), 4), 72),
       }
     default:
-      return { kind: 'gauge', art: GAUGES[setup.template.id]!.art, quiet: true, outcome: 'just_right', duration: 3, ratio: sizeOf(setup, k), markLabel: label }
+      return { kind: 'gauge', art: GAUGES[setup.template.id]!.art, quiet: true, outcome: 'just_right', duration: GAUGES[setup.template.id]!.art === 'pendulum' ? 6 : 3, ratio: sizeOf(setup, k), markLabel: label, now: k, was }
   }
 }

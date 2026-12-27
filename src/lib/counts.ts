@@ -1,6 +1,7 @@
 import { atomKind } from '../library/atoms'
+import { elements } from '../library/elements'
 import { chargeMark } from '../library/ions'
-import { buildAtom, buildSalt, passElectrons, type ChargeRun } from './charges'
+import { buildAtom, buildSalt, passElectrons, shareElectrons, type ChargeRun } from './charges'
 import { reactionFeedback, type Feedback } from './feedback'
 import { react, type ReactionRun } from './reaction'
 import type { CountTask } from './tasks'
@@ -16,6 +17,8 @@ export function playCounts(task: CountTask, counts: number[]): ReactionRun | Cha
       return buildSalt(task, counts)
     case 'metal':
       return passElectrons(task, counts)
+    case 'bond':
+      return shareElectrons(task, counts)
   }
 }
 
@@ -66,6 +69,23 @@ export function countFeedback(task: CountTask, run: ReactionRun | ChargeRun, cou
         `Each ${cation.name} ion brings ${cation.charge} plus, each ${anion.name} ion ${-anion.charge} minus. Count both sides.`,
         'Add ions of the kind that is short, one at a time, until both sides are equal.',
       ],
+    }
+  }
+  if (run.kind === 'bond') {
+    if (run.outcome === 'full') return { title: 'Every atom has enough electrons.', note: 'Your molecule holds together.', hints: [] }
+    const poor = run.atoms.find((a) => a.around !== a.wants)!
+    const gap = Math.abs(run.used - run.available)
+    const name = elements[(poor ?? run.atoms[0]).element].name
+    return {
+      title:
+        run.outcome === 'electrons_short' ? `${gap} electrons are missing.`
+        : run.outcome === 'electrons_unused' ? `${gap} electrons found no place.`
+        : `${name[0].toUpperCase()}${name.slice(1)} has ${poor.around} electrons around it, not ${poor.wants}.`,
+      note: null,
+      hints:
+        run.outcome === 'not_full'
+          ? ['Which atom does not have enough around it?', 'A shared pair counts for both atoms. What happens if a lone pair moves into the bond?', 'Turn lone pairs into bonding pairs, one at a time, until every atom has 8. Hydrogen only wants 2.']
+          : ['How many outer electrons do the atoms bring along?', 'The group in the periodic table tells you the outer electrons of each atom. Add them up.', 'Bonding pairs and lone pairs together have to use all outer electrons, no more and no fewer.'],
     }
   }
   if (run.kind === 'metal') {
