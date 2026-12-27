@@ -13,6 +13,7 @@ export interface SceneProps<R> {
   part: string
 }
 
+export const ease = (p: number) => p * p * (3 - 2 * p)
 export const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), hi)
 
 /** Handwritten note that always stays inside the picture. */

@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
 import { check, type Answer, type Check } from '../lib/check'
-import { feedback, reactionFeedback, type Feedback } from '../lib/feedback'
-import { parseCoefficients, react } from '../lib/reaction'
+import { countFeedback, playCounts } from '../lib/counts'
+import { feedback, type Feedback } from '../lib/feedback'
+import { parseCoefficients } from '../lib/reaction'
 import { toAnswer, type Reading } from '../lib/reading'
 import { simulate, type Run } from '../lib/simulate'
-import { truthOf, type Task } from '../lib/tasks'
+import { termsOf, truthOf, type Task } from '../lib/tasks'
 import { partsFor } from '../library/parts'
 import { Compare } from './Compare'
 import { EquationSheet } from './EquationSheet'
@@ -33,7 +34,7 @@ export function TaskView({ task, siblings, onSwitch }: { task: Task; siblings: T
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [other, setOther] = useState<string[]>([])
   const [answer, setAnswer] = useState<Answer>({ formula: '', substitution: '', result: '', unit: task.kind === 'numeric' ? task.units[0].label : '' })
-  const [coefficients, setCoefficients] = useState<string[]>(() => (task.kind === 'reaction' ? [...task.reactants, ...task.products].map(() => '') : []))
+  const [coefficients, setCoefficients] = useState<string[]>(() => (task.kind === 'numeric' ? [] : termsOf(task).map(() => '')))
   const [unsure, setUnsure] = useState<string[]>([])
   const [checked, setChecked] = useState<Check | null>(null)
   const [pressed, setPressed] = useState(false)
@@ -44,7 +45,7 @@ export function TaskView({ task, siblings, onSwitch }: { task: Task; siblings: T
 
   // Only the first frame of this run is ever shown.
   const idle = useMemo<Run>(
-    () => (task.kind === 'numeric' ? simulate(task, truthOf(task)) : react(task, [...task.reactants, ...task.products].map(() => 1))),
+    () => (task.kind === 'numeric' ? simulate(task, truthOf(task)) : playCounts(task, termsOf(task).map(() => 1))),
     [task],
   )
   const current = attempts.at(-1) ?? null
@@ -59,7 +60,7 @@ export function TaskView({ task, siblings, onSwitch }: { task: Task; siblings: T
   function takeReading(reading: Reading, from: Sheet) {
     let nextAnswer = answer
     let nextCoefficients = coefficients
-    if (task.kind === 'reaction' && 'coefficients' in reading) {
+    if (task.kind !== 'numeric' && 'coefficients' in reading) {
       nextCoefficients = reading.coefficients.map((c) => c.text)
       setCoefficients(nextCoefficients)
       setUnsure(reading.coefficients.flatMap((c, i) => (c.sure ? [] : [String(i)])))
@@ -95,10 +96,10 @@ export function TaskView({ task, siblings, onSwitch }: { task: Task; siblings: T
       const run = simulate(task, result.played)
       made = { run, feedback: feedback(task, result, run.outcome) }
     } else {
-      const numbers = parseCoefficients(coefficients)
+      const numbers = parseCoefficients(coefficients, termsOf(task))
       if (numbers.some((n) => n === null)) return
-      const run = react(task, numbers as number[])
-      made = { run, feedback: reactionFeedback(run, numbers as number[]) }
+      const run = playCounts(task, numbers as number[])
+      made = { run, feedback: countFeedback(task, run, numbers as number[]) }
     }
     setEnded(false)
     setAttempts((list) => [...list, { ...made, id: list.length + 1, right: made.feedback.hints.length === 0 }])

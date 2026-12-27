@@ -1,12 +1,13 @@
+import { readCharges } from './chargeNotes'
 import { check, type Answer, type Check } from './check'
 import { chain, solveFor, withLetters } from './expression'
 import { setUp, templateById, UNITS, type Given, type Problem, type Setup, type Template, type Values } from './problems'
 import { askedIn, findReaction, givenIn, kindOf, normalUnit } from './understand'
-import type { MistakeKind, NumericTask, ReactionTask } from './tasks'
+import type { MistakeKind, NumericTask, CountTask } from './tasks'
 
 /** Free notes: the problem in words, the student's own calculation below it, or only one of the two. */
 export type Notes =
-  | { type: 'reaction'; task: ReactionTask; coefficients: number[] }
+  | { type: 'counts'; task: CountTask; counts: number[] | null }
   | { type: 'problem'; problem: Problem; working: Working | null }
 
 export interface Working {
@@ -51,8 +52,12 @@ function bySymbols(lines: string[]): string | undefined {
 }
 
 export function readNotes(text: string, choice: Choice = {}): Notes | null {
-  const reaction = findReaction(text)
-  if (reaction && !choice.template) return { type: 'reaction', ...reaction }
+  if (!choice.template) {
+    const reaction = findReaction(text)
+    if (reaction) return { type: 'counts', task: reaction.task, counts: reaction.coefficients }
+    const charges = readCharges(text)
+    if (charges) return { type: 'counts', ...charges }
+  }
 
   const lines = text
     .replace(/[≈~]/g, '=')

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { react } from '../lib/reaction'
+import { countFeedback, playCounts } from '../lib/counts'
+import { parseCoefficients, react } from '../lib/reaction'
 import { samples } from '../lib/samples'
-import { tasks } from '../lib/tasks'
+import { tasks, termsOf } from '../lib/tasks'
 import { elements } from './elements'
 import { molecules } from './molecules'
 import { partsFor } from './parts'
@@ -34,6 +35,17 @@ describe('library', () => {
 
   it('every problem uses parts that exist', () => {
     for (const t of tasks) if (t.kind === 'numeric') expect(partsFor(t.scene).ids).toContain(t.part)
+  })
+
+  it('every task with whole numbers has an example that goes wrong', () => {
+    for (const t of tasks) {
+      if (t.kind === 'numeric') continue
+      const sample = samples[t.id]
+      if (!('coefficients' in sample)) throw new Error(t.id)
+      const counts = parseCoefficients(sample.coefficients.map((c) => c.text), termsOf(t))
+      expect(counts, t.id).not.toContain(null)
+      expect(countFeedback(t, playCounts(t, counts as number[]), counts as number[]).hints, t.id).toHaveLength(3)
+    }
   })
 
   it('every reaction can be balanced as in its solution, and its example is not balanced', () => {

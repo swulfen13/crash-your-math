@@ -1,3 +1,4 @@
+import type { ChargeRun } from './charges'
 import { near } from './check'
 import type { FallRun } from './problemRun'
 import type { ReactionRun } from './reaction'
@@ -51,11 +52,11 @@ export interface VolumeRun {
   /** Dissolved particles to draw. */
   dots?: number
 }
-export type Run = RoadRun | KickRun | HeightRun | VolumeRun | FallRun | ReactionRun
+export type Run = RoadRun | KickRun | HeightRun | VolumeRun | FallRun | ReactionRun | ChargeRun
 export type Outcome = Run['outcome']
 
 /** Follows the student's number literally, even when the result looks impossible. */
-export function simulate(task: NumericTask, value: number): Exclude<Run, ReactionRun | FallRun> {
+export function simulate(task: NumericTask, value: number): Exclude<Run, ReactionRun | FallRun | ChargeRun> {
   if (!Number.isFinite(value)) throw new RangeError('value must be finite')
   switch (task.scene) {
     case 'road':

@@ -2,11 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { formatNumber } from '../lib/format'
 import { playbackSeconds, type Run } from '../lib/simulate'
 import type { Task } from '../lib/tasks'
+import { AtomScene } from './scenes/AtomScene'
 import { FallScene } from './scenes/FallScene'
 import { HeightScene } from './scenes/HeightScene'
 import { KickScene } from './scenes/KickScene'
+import { MetalScene } from './scenes/MetalScene'
 import { ReactionScene } from './scenes/ReactionScene'
 import { RoadScene } from './scenes/RoadScene'
+import { SaltScene } from './scenes/SaltScene'
 import { HEIGHT } from './scenes/shared'
 import { VolumeScene } from './scenes/VolumeScene'
 
@@ -32,6 +35,9 @@ const LABELS: Record<Run['kind'], string> = {
   fall: 'Tower with something falling to the ground',
   volume: 'Glass with a mark for the needed amount',
   reaction: 'Molecules before and after the reaction',
+  atom: 'Atom with a nucleus and electron shells',
+  salt: 'Ions and their charges',
+  metal: 'Metal atoms next to a solution with ions',
 }
 
 function readout(run: Run, t: number): string {
@@ -48,6 +54,13 @@ function readout(run: Run, t: number): string {
       return `Poured: ${formatNumber((Math.max(run.volume, 0) * t) / run.duration)} L`
     case 'reaction':
       return ''
+    // Only once everything has arrived.
+    case 'atom':
+      return t < run.duration ? '' : `Protons: ${run.protons} · Neutrons: ${run.neutrons} · Electrons: ${run.electrons}`
+    case 'salt':
+      return t < run.duration ? '' : `Plus charges: ${run.counts[0] * run.cation.charge} · Minus charges: ${-run.counts[1] * run.anion.charge}`
+    case 'metal':
+      return t < run.duration || run.outcome === 'no_reaction' ? '' : `Electrons given: ${run.given} · Needed: ${run.needed}`
   }
 }
 
@@ -97,7 +110,7 @@ export function Stage({ task, run, part, play, onEnd, cover }: Props) {
   }, [progress])
 
   const scene = { progress, width, started: play !== null, part }
-  const text = readout(run, run.duration * progress)
+  const text = play === null ? '' : readout(run, run.duration * progress)
   return (
     <div>
       <div ref={box} className="relative overflow-hidden border-2 border-ink bg-paper">
@@ -108,6 +121,9 @@ export function Stage({ task, run, part, play, onEnd, cover }: Props) {
           {run.kind === 'fall' && <FallScene run={run} {...scene} />}
           {run.kind === 'volume' && <VolumeScene run={run} {...scene} />}
           {run.kind === 'reaction' && task?.kind === 'reaction' && <ReactionScene task={task} run={run} {...scene} />}
+          {run.kind === 'atom' && <AtomScene run={run} {...scene} />}
+          {run.kind === 'salt' && <SaltScene run={run} {...scene} />}
+          {run.kind === 'metal' && <MetalScene run={run} {...scene} />}
         </svg>
         {covered && <div aria-hidden className="sheet-fade absolute inset-0 grid place-items-center overflow-hidden bg-paper">{cover}</div>}
       </div>

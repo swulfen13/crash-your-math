@@ -1,10 +1,11 @@
 import { elements } from '../library/elements'
 import type { Check, Step } from './check'
+import type { ChargeRun } from './charges'
 import type { ReactionRun } from './reaction'
 import type { Outcome } from './simulate'
 import type { MistakeKind, NumericTask } from './tasks'
 
-type NumericOutcome = Exclude<Outcome, ReactionRun['outcome']>
+type NumericOutcome = Exclude<Outcome, (ReactionRun | ChargeRun)['outcome']>
 
 const TITLES: Record<NumericOutcome, string> = {
   stops_at_line: 'Stopped right at the line.',

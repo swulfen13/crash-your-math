@@ -2,9 +2,7 @@ import type { PlacedAtom, ReactionRun } from '../../lib/reaction'
 import type { ReactionTask } from '../../lib/tasks'
 import { elements } from '../../library/elements'
 import type { Molecule } from '../../library/molecules'
-import { clamp, HEIGHT, INK, RED, type SceneProps } from './shared'
-
-const ease = (p: number) => p * p * (3 - 2 * p)
+import { clamp, ease, HEIGHT, INK, RED, type SceneProps } from './shared'
 
 /** Places molecules in a grid inside [from, to]. */
 function grid(count: number, from: number, to: number) {

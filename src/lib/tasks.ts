@@ -1,4 +1,6 @@
 // The server function reads this file too, so imports need the .js ending.
+import { atomKind, MAX_PROTONS } from '../library/atoms.js'
+import { chargeMark, findIon, ionLabel, type Ion } from '../library/ions.js'
 import { molecules, type Molecule } from '../library/molecules.js'
 
 export type Env = Record<string, number>
@@ -52,7 +54,64 @@ export interface ReactionTask extends TaskBase {
   balanced: number[]
 }
 
-export type Task = NumericTask | ReactionTask
+/** Build one atom or ion from its particles. */
+export interface AtomTask extends TaskBase {
+  kind: 'atom'
+  protons: number
+  /** Mass number. */
+  mass: number
+  charge: number
+}
+/** Put ions together so that the charges cancel out. */
+export interface SaltTask extends TaskBase {
+  kind: 'salt'
+  cation: Ion
+  anion: Ion
+}
+/** Metal atoms pass electrons to the ions of another metal. */
+export interface MetalTask extends TaskBase {
+  kind: 'metal'
+  /** The ion the metal atoms turn into. */
+  metal: Ion
+  ion: Ion
+}
+
+/** Tasks answered with whole numbers. */
+export type CountTask = ReactionTask | AtomTask | SaltTask | MetalTask
+export type Task = NumericTask | CountTask
+
+export const MAX_COEFFICIENT = 12
+/** One number the student fills in. */
+export interface Term {
+  label: string
+  name: string
+  /** Sign in front of it. */
+  sep: string
+  min: number
+  max: number
+}
+
+export function termsOf(task: CountTask): Term[] {
+  const one = { sep: '', min: 1, max: MAX_COEFFICIENT }
+  const sub = (f: string) => f.replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[Number(d)])
+  switch (task.kind) {
+    case 'reaction':
+      return [...task.reactants, ...task.products].map((m, i) => ({ ...one, label: sub(m.formula), name: m.formula, sep: i === 0 ? '' : i === task.reactants.length ? '→' : '+' }))
+    case 'atom':
+      return [
+        { ...one, label: 'protons', name: 'protons', max: MAX_PROTONS },
+        { ...one, label: 'neutrons', name: 'neutrons', min: 0, max: 30 },
+        { ...one, label: 'electrons', name: 'electrons', min: 0, max: 20 },
+      ]
+    case 'salt':
+      return [task.cation, task.anion].map((i) => ({ ...one, label: ionLabel(i), name: ionLabel(i) }))
+    case 'metal':
+      return [
+        { ...one, label: task.metal.formula, name: `${task.metal.name} atoms` },
+        { ...one, label: ionLabel(task.ion), name: `${task.ion.name} ions`, sep: '+' },
+      ]
+  }
+}
 
 const motion = (v0: number, t: number): Env => ({ v0, t, a: -v0 / t, s: (v0 * t) / 2 })
 const kick = (g: number, v: number): Env => ({ g, v, d: v ** 2 / g })
@@ -66,6 +125,65 @@ function reaction(id: string, title: string, story: string, reactants: Molecule[
   const left = reactants.map(term).join(' + ')
   const right = products.map((m, i) => term(m, reactants.length + i)).join(' + ')
   return { kind: 'reaction', id, topic: 'Reactions', title, story, given: [], solution: [`$${left} \\rightarrow ${right}$`], reactants, products, balanced }
+}
+
+const texIon = (i: Ion) => `\\mathrm{${i.formula.replace(/(\d+)/g, '_$1')}}^{${Math.abs(i.charge) === 1 ? '' : Math.abs(i.charge)}${i.charge > 0 ? '+' : '-'}}`
+const times = (n: number) => (n === 1 ? '' : `${n}\\,`)
+function smallest(a: number, b: number): [number, number] {
+  let n = 1
+  while ((n * a) % b) n++
+  return [n, (n * a) / b]
+}
+
+export function atomTask(protons: number, mass = atomKind(protons).mass, charge = 0, id = 'atom'): AtomTask {
+  const { symbol, name } = atomKind(protons)
+  const label = symbol + chargeMark(charge)
+  return {
+    kind: 'atom',
+    id,
+    topic: 'Atoms',
+    title: charge ? `Build the ion ${label}` : `Build a ${name} atom`,
+    story: `How many protons, neutrons and electrons does ${charge ? label : `a neutral ${name} atom`} have?`,
+    given: [`Atomic number ${protons}`, `Mass number ${mass}`],
+    solution: [`Protons: the atomic number, ${protons}.`, `Neutrons: ${mass} − ${protons} = ${mass - protons}.`, `Electrons: ${protons}${charge ? ` ${charge > 0 ? '−' : '+'} ${Math.abs(charge)} = ${protons - charge}, because of the charge` : ', as many as protons'}.`],
+    protons,
+    mass,
+    charge,
+  }
+}
+
+export function saltTask(cation: Ion, anion: Ion, id = 'salt-ions'): SaltTask {
+  const [a, b] = smallest(cation.charge, -anion.charge)
+  const part = (i: Ion, n: number) => {
+    const f = i.formula.replace(/(\d+)/g, '_$1')
+    return n === 1 ? f : `${i.group ? `(${f})` : f}_${n}`
+  }
+  return {
+    kind: 'salt',
+    id,
+    topic: 'Ions',
+    title: `Make ${cation.name} ${anion.name}`,
+    story: `A salt is neutral: its plus and minus charges cancel out. How many ${ionLabel(cation)} and ${ionLabel(anion)} ions does the smallest unit have?`,
+    given: [],
+    solution: [`$${a} \\cdot ${cation.charge} = ${b} \\cdot ${-anion.charge}$`, `$\\mathrm{${part(cation, a)}${part(anion, b)}}$`],
+    cation,
+    anion,
+  }
+}
+
+export function metalTask(metal: Ion, ion: Ion, id = 'metals', story = ''): MetalTask {
+  const [a, b] = smallest(metal.charge, ion.charge)
+  return {
+    kind: 'metal',
+    id,
+    topic: 'Metals',
+    title: `${metal.name[0].toUpperCase()}${metal.name.slice(1)} meets ${ion.name}`,
+    story: `${story}${metal.name[0].toUpperCase()}${metal.name.slice(1)} atoms become ${ionLabel(metal)} and give electrons away. Each ${ionLabel(ion)} ion takes electrons and becomes metal. How many of each, so that no electron is left over?`,
+    given: [],
+    solution: [`$${times(a)}\\mathrm{${metal.formula}} + ${times(b)}${texIon(ion)} \\rightarrow ${times(a)}${texIon(metal)} + ${times(b)}\\mathrm{${ion.formula}}$`, `${a * metal.charge} electrons are given and ${a * metal.charge} are taken.`],
+    metal,
+    ion,
+  }
 }
 
 export const tasks: Task[] = [
@@ -199,6 +317,18 @@ export const tasks: Task[] = [
     twins: [{ value: 5, kind: 'formula' }, { value: 0.05, kind: 'formula' }],
     signHint: 'Can a volume be less than nothing?',
   },
+  atomTask(6, 12, 0, 'carbon'),
+  atomTask(11, 23, 1, 'sodium-ion'),
+  atomTask(12, 24, 2, 'magnesium-ion'),
+  atomTask(17, 35, -1, 'chloride'),
+  atomTask(8, 16, -2, 'oxide'),
+  saltTask(findIon('Mg', 2), findIon('Cl', -1), 'magnesium-chloride'),
+  saltTask(findIon('Al', 3), findIon('O', -2), 'aluminium-oxide'),
+  saltTask(findIon('Na', 1), findIon('S', -2), 'sodium-sulfide'),
+  saltTask(findIon('Ca', 2), findIon('NO3', -1), 'calcium-nitrate'),
+  metalTask(findIon('Cu', 2), findIon('Ag', 1), 'copper-silver', 'A copper wire hangs in a silver solution. '),
+  metalTask(findIon('Al', 3), findIon('Cu', 2), 'aluminium-copper', 'Aluminium foil lies in a copper solution. '),
+  metalTask(findIon('Al', 3), findIon('Ag', 1), 'aluminium-silver', 'Aluminium can turn tarnished silver back into metal. '),
 ]
 
 export const truthOf = (task: NumericTask): number => task.known[task.target]

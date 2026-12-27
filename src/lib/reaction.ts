@@ -1,12 +1,11 @@
-import type { ReactionTask } from './tasks'
-
-export const MAX_COEFFICIENT = 12
+import { MAX_COEFFICIENT, type ReactionTask, type Term } from './tasks'
 
 /** null marks a coefficient that is missing or cannot be drawn. */
-export function parseCoefficients(texts: string[]): (number | null)[] {
-  return texts.map((t) => {
-    const n = /^\d{1,3}$/.test(t.trim()) ? Number(t) : 0
-    return n >= 1 && n <= MAX_COEFFICIENT ? n : null
+export function parseCoefficients(texts: string[], terms?: Term[]): (number | null)[] {
+  return texts.map((t, i) => {
+    const { min, max } = terms?.[i] ?? { min: 1, max: MAX_COEFFICIENT }
+    const n = /^\d{1,3}$/.test(t.trim()) ? Number(t) : -1
+    return n >= min && n <= max ? n : null
   })
 }
 

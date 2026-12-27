@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { friendlyMessage, readOnce } from '../lib/api'
-import { feedback, reactionFeedback, type Feedback } from '../lib/feedback'
+import { countFeedback, playCounts } from '../lib/counts'
+import { feedback, type Feedback } from '../lib/feedback'
 import { resizeImage } from '../lib/image'
 import { noteSamples } from '../lib/noteSamples'
 import { checkWorking, readNotes, taskFor, type Choice, type Notes } from '../lib/notes'
 import { playAnswer, playChange } from '../lib/problemRun'
 import { setUp, templateById, templates, vary, type Setup } from '../lib/problems'
-import { MAX_COEFFICIENT, react } from '../lib/reaction'
 import type { NotesReading } from '../lib/reading'
 import type { Run } from '../lib/simulate'
-import type { Task } from '../lib/tasks'
+import { termsOf, type Task } from '../lib/tasks'
 import { partsFor } from '../library/parts'
 import { DrawPad } from './DrawPad'
 import { Privacy } from './InputPicker'
@@ -26,6 +26,14 @@ const MODES = [
 ] as const
 type Mode = (typeof MODES)[number]['id']
 
+/** What to write when only the problem is there. */
+const ASK: Record<Exclude<Task['kind'], 'numeric'>, string> = {
+  atom: 'Guess if you like, and write it down: 6 protons, 6 neutrons, 6 electrons.',
+  salt: 'Write down a formula and watch the charges.',
+  metal: '',
+  reaction: '',
+}
+
 /** Everything one press on Visualize produced. */
 interface Shown {
   notes: Notes | null
@@ -39,11 +47,12 @@ interface Shown {
 function visualize(text: string, choice: Choice): Shown {
   const notes = readNotes(text, choice)
   if (!notes) return { notes, setup: null, own: null, unreadable: false }
-  if (notes.type === 'reaction') {
-    const { task, coefficients } = notes
-    if (coefficients.some((n) => n < 1 || n > MAX_COEFFICIENT)) return { notes, setup: null, own: null, unreadable: true }
-    const run = react(task, coefficients)
-    return { notes, setup: null, own: { task, run, feedback: reactionFeedback(run, coefficients), note: null }, unreadable: false }
+  if (notes.type === 'counts') {
+    const { task, counts } = notes
+    if (!counts) return { notes, setup: null, own: null, unreadable: false }
+    if (termsOf(task).some((t, i) => counts[i] < t.min || counts[i] > t.max)) return { notes, setup: null, own: null, unreadable: true }
+    const run = playCounts(task, counts)
+    return { notes, setup: null, own: { task, run, feedback: countFeedback(task, run, counts), note: null }, unreadable: false }
   }
   const setup = setUp(notes.problem)
   if (!setup || !notes.working) return { notes, setup, own: null, unreadable: false }
@@ -138,6 +147,7 @@ export function NotesView() {
     return setup ? playChange(setup, changed ?? setup.all) : null
   }, [own, setup, change, changed])
   const look = useMemo(() => (setup ? taskFor(setup) : null), [setup])
+  const counted = shown?.notes?.type === 'counts' ? shown.notes : null
   const problem = shown?.notes?.type === 'problem' ? shown.notes.problem : null
   const template = templateById(problem?.template)
 
@@ -266,14 +276,21 @@ export function NotesView() {
                 {own.note && <p className="mt-2">{own.note}</p>}
               </>
             )}
-            {shown?.unreadable && <p className="mb-3 text-lg text-margin">I can see a calculation, but I can't read it. Write one step per line, like s = 20²/10 = 40 m.</p>}
+            {counted && !counted.counts && (
+              <>
+                <h2 className="text-xl font-bold">{counted.task.title}</h2>
+                <p className="mt-1 max-w-prose text-lg">{counted.task.story} {ASK[counted.task.kind]}</p>
+              </>
+            )}
+            {counted && shown?.unreadable && <p className="text-lg text-margin">These numbers are too big to draw. Try smaller ones.</p>}
+            {!counted && shown?.unreadable && <p className="mb-3 text-lg text-margin">I can see a calculation, but I can't read it. Write one step per line, like s = 20²/10 = 40 m.</p>}
             {shown && !shown.notes && <p className="text-lg">I don't know this kind of problem yet. Is it one of these?</p>}
             {problem && !setup && (
               <p className="text-lg">{problem.asked ? 'One more number is missing. Write it into your notes together with its unit.' : 'What are you looking for?'}</p>
             )}
           </div>
 
-          {shown && shown.notes?.type !== 'reaction' && (
+          {shown && shown.notes?.type !== 'counts' && (
             <div className={`flex flex-wrap gap-x-6 gap-y-2 ${own ? 'mt-5 border-t border-grid pt-4' : 'mt-2'}`}>
               <label className="flex items-center gap-2">
                 <span className="font-bold">Problem</span>

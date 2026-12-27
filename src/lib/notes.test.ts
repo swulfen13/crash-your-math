@@ -90,7 +90,7 @@ describe('reading free notes', () => {
 
   it('takes the numbers in front of the formulas', () => {
     const notes = readNotes('Hydrogen burns.\nH2 + O2 -> 2 H2O')
-    expect(notes?.type === 'reaction' && [notes.task.id, notes.coefficients]).toEqual(['water', [1, 1, 2]])
+    expect(notes?.type === 'counts' && [notes.task.id, notes.counts]).toEqual(['water', [1, 1, 2]])
   })
 
   it('lets the student settle what it could not guess', () => {

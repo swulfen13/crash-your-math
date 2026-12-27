@@ -29,8 +29,8 @@ describe('reading a problem without AI', () => {
 
   it('finds a reaction we have in the library', () => {
     const u = readNotes('Balance: N₂ + H₂ → NH₃')
-    expect(u?.type === 'reaction' && u.task.id).toBe('ammonia')
-    expect(readNotes('Balance: 2 Na + Cl2 -> 2 NaCl')?.type).toBe('reaction')
+    expect(u?.type === 'counts' && u.task.id).toBe('ammonia')
+    expect(readNotes('Balance: 2 Na + Cl2 -> 2 NaCl')?.type).toBe('counts')
   })
 
   it.each(['', 'What is the capital of France?', 'Balance: K + H2O -> KOH + H2'])('does not guess at %j', (text) => {

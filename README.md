@@ -6,7 +6,8 @@ Work out a physics or chemistry problem by hand and watch what would happen with
 
 ## What it does
 
-- Twelve problems: braking, throwing, reaction equations, solution volumes
+- 24 problems: braking, throwing, reaction equations, solution volumes, atoms, ions, metals
+- Shows charge: a wrong number of protons builds another element, extra charges stay visible, electrons that find no ion are left over
 - Four ways to answer: example sheet (one click), photo, drawing, typing
 - Shows what it read, so you can correct it before anything is played
 - Finds the first wrong step and asks a question. Three hints, the solution only on request
@@ -18,7 +19,7 @@ A free page for any problem of a known kind. Write the problem and your calculat
 
 - With a calculation: it plays exactly your numbers, mistakes included, and asks about the first wrong step
 - With the problem alone: it shows what is going on. Halve or double a value and watch what changes. The answer itself is never shown
-- Kinds it knows: steady speed, braking, falling, throwing, solutions, and six reactions
+- Kinds it knows: steady speed, braking, falling, throwing, solutions, six reactions, atoms and ions of the first 20 elements, salts, and metals that pass on electrons
 
 ## How it works
 
@@ -50,6 +51,7 @@ Example sheets, typing and all simulations work without a key. To read photos an
 
 - Reading real handwriting has not been evaluated yet.
 - The example sheets are set in a handwriting font with a stored reading. They are not student work.
+- Atoms use the simple shell model, with a nucleus drawn far too big. Metals react in a fixed order (magnesium, aluminium, zinc, iron, copper, silver); acids and water are left out.
 - Motion ignores air resistance. Some pictures are not to scale.
 - Pictures go to Google Gemini. This app does not store them, but Google may use inputs from the free tier to improve its products.
 
