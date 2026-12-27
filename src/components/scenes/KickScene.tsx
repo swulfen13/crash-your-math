@@ -24,8 +24,8 @@ export function KickScene({ run, progress, width, started }: SceneProps<KickRun>
     <>
       {/* Only comes into view when a ball flies much too far. */}
       {stadium.x < width && stadium.w > 12 && (
-        <g opacity=".45" stroke={INK} strokeWidth="1.5" fill="var(--color-paper)">
-          <path d={`M${stadium.x} ${GROUND}l${stadium.w * 0.08} ${-stadium.w * 0.24}q${stadium.w * 0.42} ${stadium.w * 0.1} ${stadium.w * 0.84} 0l${stadium.w * 0.08} ${stadium.w * 0.24}z`} />
+        <g stroke={INK} strokeWidth="1.5" fill="var(--color-paper)">
+          <path opacity=".45" d={`M${stadium.x} ${GROUND}l${stadium.w * 0.08} ${-stadium.w * 0.24}q${stadium.w * 0.42} ${stadium.w * 0.1} ${stadium.w * 0.84} 0l${stadium.w * 0.08} ${stadium.w * 0.24}z`} />
           {stadium.w > 90 && <text x={stadium.x + stadium.w / 2} y={GROUND - 8} textAnchor="middle" fontSize="13" fill={INK} stroke="none">stadium</text>}
         </g>
       )}

@@ -21,8 +21,11 @@ interface Attempt {
   right: boolean
 }
 
+/** Same character as in the problem text. */
+const prettyV0 = (text: string) => text.replace(/v0/g, 'v₀')
+
 /** Everything for one problem. Mounted anew for each problem, so no state leaks between them. */
-export function TaskView({ task }: { task: Task }) {
+export function TaskView({ task, sibling, onSwitch }: { task: Task; sibling?: Task; onSwitch: (task: Task) => void }) {
   const [mode, setMode] = useState<Mode>('example')
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [other, setOther] = useState<string[]>([])
@@ -44,20 +47,32 @@ export function TaskView({ task }: { task: Task }) {
   const current = attempts.at(-1) ?? null
   const mistake = attempts.findLast((a) => !a.right)
 
+  function scrollTo(target: 'scene' | 'work') {
+    // On wide screens the scene sits next to the working, so it only moves if it is out of view.
+    const block = target === 'scene' && window.innerWidth >= 1024 ? 'nearest' : 'start'
+    requestAnimationFrame(() => (target === 'scene' ? scene : work).current?.scrollIntoView?.({ behavior: 'smooth', block }))
+  }
+
   function takeReading(reading: Reading, from: Sheet) {
+    let nextAnswer = answer
+    let nextCoefficients = coefficients
     if (task.kind === 'reaction' && 'coefficients' in reading) {
-      setCoefficients(reading.coefficients.map((c) => c.text))
+      nextCoefficients = reading.coefficients.map((c) => c.text)
+      setCoefficients(nextCoefficients)
       setUnsure(reading.coefficients.flatMap((c, i) => (c.sure ? [] : [String(i)])))
     } else if (task.kind === 'numeric' && !('coefficients' in reading)) {
       const read = toAnswer(task, reading)
-      setAnswer(read.answer)
+      nextAnswer = { ...read.answer, formula: prettyV0(read.answer.formula), substitution: prettyV0(read.answer.substitution) }
+      setAnswer(nextAnswer)
       setUnsure(read.unsure)
       setOther(reading.other)
     }
     setSheet(from)
     setChecked(null)
     setPressed(false)
-    requestAnimationFrame(() => work.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }))
+    // The stored example needs no checking. A real reading is always confirmed by the student first.
+    if (from.type === 'example') play(nextAnswer, nextCoefficients)
+    else scrollTo('work')
   }
 
   function changeMode(next: Mode) {
@@ -67,7 +82,7 @@ export function TaskView({ task }: { task: Task }) {
     setUnsure([])
   }
 
-  function play() {
+  function play(answer: Answer, coefficients: string[]) {
     setPressed(true)
     let made: Omit<Attempt, 'id' | 'right'>
     if (task.kind === 'numeric') {
@@ -84,19 +99,24 @@ export function TaskView({ task }: { task: Task }) {
     }
     setEnded(false)
     setAttempts((list) => [...list, { ...made, id: list.length + 1, right: made.feedback.hints.length === 0 }])
-    scene.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+    scrollTo('scene')
   }
 
   const showWork = mode === 'type' || sheet !== null
   return (
     <>
       <main className="mt-6 grid gap-8 lg:grid-cols-[5fr_7fr] lg:gap-12">
-        <section className="border-l-2 border-margin bg-paper py-2 pl-4 sm:pl-6">
+        <section className="border-l-2 border-grid bg-paper py-2 pl-4 sm:pl-6">
           <h1 className="text-3xl font-bold text-balance">{task.title}</h1>
           <p className="mt-2 max-w-prose text-lg">{task.story}</p>
-          <p className="mt-3 mb-6 flex flex-wrap gap-x-6 text-lg">
+          <div className="mt-3 mb-5 flex flex-wrap items-center gap-x-6 text-lg">
             {task.given.map((g) => <MathText key={g} text={g} />)}
-          </p>
+            {sibling && (
+              <button type="button" onClick={() => onSwitch(sibling)} className="min-h-11 text-base underline underline-offset-4">
+                Other problem: {sibling.title}
+              </button>
+            )}
+          </div>
 
           {sheet === null ? (
             <InputPicker task={task} mode={mode} onMode={changeMode} onRead={takeReading} />
@@ -114,11 +134,13 @@ export function TaskView({ task }: { task: Task }) {
           {showWork && (
             <form
               ref={work}
+              tabIndex={-1}
+              aria-label="Your working"
               onSubmit={(e) => {
                 e.preventDefault()
-                play()
+                play(answer, coefficients)
               }}
-              className="mt-6 scroll-m-4 space-y-5"
+              className="mt-6 scroll-m-4 space-y-5 outline-none!"
             >
               {task.kind === 'numeric' ? (
                 <Worksheet
@@ -127,7 +149,7 @@ export function TaskView({ task }: { task: Task }) {
                   unsure={unsure}
                   check={checked}
                   onChange={(field, value) => {
-                    setAnswer((a) => ({ ...a, [field]: value }))
+                    setAnswer((a) => ({ ...a, [field]: prettyV0(value) }))
                     setUnsure((u) => u.filter((f) => f !== field))
                   }}
                 />
@@ -152,7 +174,9 @@ export function TaskView({ task }: { task: Task }) {
           )}
         </section>
 
-        <section ref={scene} aria-label="What happens" className="scroll-m-4 bg-paper lg:sticky lg:top-6 lg:self-start">
+        <section ref={scene} aria-label="What happens" className={`scroll-m-4 lg:sticky lg:top-6 lg:self-start ${current ? 'max-lg:min-h-svh' : ''}`}>
+          {/* The reserved height lets a phone scroll the scene to the top before the result appears. */}
+          <div className="bg-paper">
           <Stage
             task={task}
             run={current?.run ?? idle}
@@ -160,9 +184,18 @@ export function TaskView({ task }: { task: Task }) {
             onEnd={() => setEnded(true)}
             cover={sheet && attempts.length <= 1 ? <SheetView sheet={sheet} task={task} className="h-full" /> : undefined}
           />
-          <div aria-live="polite" className="mt-3 min-h-28">
-            {current && ended && <Result key={current.id} task={task} feedback={current.feedback} />}
+          <div aria-live="polite" className="mt-3">
+            {current && ended && <Result
+                key={current.id}
+                task={task}
+                feedback={current.feedback}
+                onFix={() => {
+                  work.current?.focus({ preventScroll: true })
+                  scrollTo('work')
+                }}
+              />}
             {!current && <p className="text-lg text-soft">Your own numbers decide what happens here.</p>}
+          </div>
           </div>
         </section>
       </main>

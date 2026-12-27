@@ -7,7 +7,7 @@ Work out a physics or chemistry problem by hand and watch what would happen with
 ## What it does
 
 - Seven problems: braking, throwing, reaction equations, solution volumes
-- Four ways to answer: example sheet, photo, drawing, typing
+- Four ways to answer: example sheet (one click), photo, drawing, typing
 - Shows what it read, so you can correct it before anything is played
 - Finds the first wrong step and asks a question. Three hints, the solution only on request
 - Plays the run before and after the fix side by side. No grades

@@ -18,9 +18,8 @@ const button = (name: string) => screen.getByRole('button', { name })
 it('example sheet: crash, three hints, solution on request, fix, before and after', async () => {
   const user = userEvent.setup()
   render(<App />)
-  await user.click(button('Use this sheet'))
+  await user.click(button('Play this sheet'))
   expect(screen.getByText('This is what I read')).toBeVisible()
-  await user.click(button('Play my answer'))
   expect(screen.getByText('Your car went backwards.')).toBeVisible()
   expect(screen.getByText('Which sign could cause that?')).toBeVisible()
   expect(screen.queryByText('One way to solve it:')).toBeNull()
@@ -82,9 +81,19 @@ it('reaction: the lonely oxygen atom', async () => {
   const user = userEvent.setup()
   render(<App />)
   await user.click(button('Reactions'))
-  await user.click(button('Use this sheet'))
-  await user.click(button('Play my answer'))
+  await user.click(button('Play this sheet'))
   expect(screen.getByText('One oxygen atom left alone.')).toBeVisible()
+})
+
+it('writes v₀ like the problem does and leads back to the working', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(button('Play this sheet'))
+  expect(screen.getByLabelText('Formula')).toHaveValue('s = v₀²/(2a)')
+  await user.click(button('Fix my working'))
+  expect(screen.getByRole('form', { name: 'Your working' })).toHaveFocus()
+  await user.click(button('Other problem: How hard must it brake?'))
+  expect(screen.getByRole('heading', { name: 'How hard must it brake?' })).toBeVisible()
 })
 
 it('every example sheet has a mistake the app can read and find', () => {

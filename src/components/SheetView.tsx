@@ -34,7 +34,7 @@ function ExampleSheet({ task, className }: { task: Task; className: string }) {
       <rect width="340" height="260" fill="var(--color-paper)" />
       <path d="M0 122H340M0 166H340M0 210H340" stroke="var(--color-grid)" strokeWidth="1.5" />
       <path d="M28 0V260" stroke="var(--color-margin)" strokeWidth="1.5" />
-      <path d={SKETCH[task.kind === 'reaction' ? 'reaction' : task.scene]} transform="translate(44 14) rotate(-1)" fill="none" stroke="var(--color-ink)" strokeWidth="2.2" strokeLinecap="round" />
+      <path d={SKETCH[task.kind === 'reaction' ? 'reaction' : task.scene]} transform="translate(44 6) rotate(-1) scale(.85)" fill="none" stroke="var(--color-ink)" strokeWidth="2.2" strokeLinecap="round" />
       <g fontFamily="var(--font-hand)" fontSize="27" fill="var(--color-ink)" transform="rotate(-1.2 40 160)">
         {lines.map((line, i) => <text key={i} x={44 + (i % 2) * 5} y={116 + i * 44}>{line}</text>)}
       </g>

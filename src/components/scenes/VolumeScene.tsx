@@ -28,6 +28,7 @@ export function VolumeScene({ run, progress, width, started }: SceneProps<Volume
       <rect x={left} y={TABLE - level} width={WIDE} height={level} fill="#8fc6e8" />
       {pouring && <rect x={cx - 4} y="0" width="8" height={TABLE - level} fill="#8fc6e8" />}
       <path d={`M${left - 6} ${TABLE - TALL - 4}l6 5V${TABLE}h${WIDE}V${TABLE - TALL}l6-4`} fill="none" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d={`M${left - 14} ${mark}h${WIDE + 28}`} stroke="var(--color-paper)" strokeWidth="7" />
       <path d={`M${left - 14} ${mark}h${WIDE + 28}`} stroke={RED} strokeWidth="3" strokeDasharray="8 5" />
       <text x={left + WIDE + 20} y={mark + 5} fontSize="14" fontWeight="700" fill={RED}>needed</text>
       {started && progress === 1 && <Note x={cx} y={34} width={width}>{`${formatNumber(run.volume)} L`}</Note>}

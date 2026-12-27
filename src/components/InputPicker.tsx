@@ -63,11 +63,11 @@ export function InputPicker({ task, mode, onMode, onRead }: Props) {
 
       {mode === 'example' && (
         <div className="mt-4">
-          <SheetView sheet={{ type: 'example' }} task={task} className="w-full border border-ink" />
-          <p className="mt-2 text-soft">Example sheet with a typical mistake. The reading is stored, no AI is used.</p>
-          <button type="button" onClick={() => onRead(samples[task.id], { type: 'example' })} className="mt-3 min-h-11 bg-ink px-5 font-bold text-paper hover:bg-black">
-            Use this sheet
+          <button type="button" onClick={() => onRead(samples[task.id], { type: 'example' })} className="h-13 w-full bg-ink px-6 text-lg font-bold text-paper hover:bg-black sm:w-auto">
+            Play this sheet
           </button>
+          <SheetView sheet={{ type: 'example' }} task={task} className="mt-3 w-full max-w-72 border border-ink" />
+          <p className="mt-2 text-soft">Example sheet with a typical mistake. The reading is stored, no AI is used.</p>
         </div>
       )}
 

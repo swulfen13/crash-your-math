@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { Answer, Check } from '../lib/check'
 import type { NumericTask } from '../lib/tasks'
 
@@ -17,6 +17,9 @@ interface Props {
 
 export function Worksheet({ task, answer, unsure, check, onChange }: Props) {
   const last = useRef<HTMLInputElement | null>(null)
+  // Stays open once a field was used. Closing it on blur would move the play button away under the finger.
+  const [keys, setKeys] = useState(false)
+  const letterKeys = task.letters.map((l) => l.replace('0', '₀'))
 
   function insert(symbol: string) {
     const input = last.current
@@ -39,7 +42,10 @@ export function Worksheet({ task, answer, unsure, check, onChange }: Props) {
           name={name}
           value={answer[name]}
           onChange={(e) => onChange(name, e.target.value)}
-          onFocus={(e) => (last.current = e.target)}
+          onFocus={(e) => {
+            last.current = e.target
+            setKeys(true)
+          }}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
@@ -52,7 +58,7 @@ export function Worksheet({ task, answer, unsure, check, onChange }: Props) {
     )
   }
 
-  const letters = task.letters.join(', ').replace(/, ([^,]+)$/, ' and $1')
+  const letters = letterKeys.join(', ').replace(/, ([^,]+)$/, ' and $1')
   return (
     <div className="space-y-5">
       {line('formula', 'Formula', `I can't read this line. Use the letters ${letters}.`)}
@@ -67,13 +73,13 @@ export function Worksheet({ task, answer, unsure, check, onChange }: Props) {
           </select>
         </div>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1" role="group" aria-label="Insert a symbol">
-        {[...task.letters, ...SYMBOLS].map((k) => (
+      {keys && <div className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1" role="group" aria-label="Insert a symbol">
+        {[...letterKeys, ...SYMBOLS].map((k) => (
           <button key={k} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => insert(k)} className="h-11 border border-ink bg-paper text-xl hover:bg-grid">
             {k}
           </button>
         ))}
-      </div>
+      </div>}
     </div>
   )
 }
