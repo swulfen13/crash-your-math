@@ -3,6 +3,7 @@ import { friendlyMessage, readOnce } from '../lib/api'
 import { resizeImage } from '../lib/image'
 import type { Reading } from '../lib/reading'
 import { samples } from '../lib/samples'
+import { hasAi } from '../lib/server'
 import type { Task } from '../lib/tasks'
 import { DrawPad } from './DrawPad'
 import { SheetView, type Sheet } from './SheetView'
@@ -14,6 +15,7 @@ const MODES = [
   { id: 'type', label: 'Type' },
 ] as const
 export type Mode = (typeof MODES)[number]['id']
+const usable = MODES.filter((m) => hasAi || (m.id !== 'photo' && m.id !== 'draw'))
 
 interface Props {
   task: Task
@@ -43,8 +45,8 @@ export function InputPicker({ task, mode, onMode, onRead }: Props) {
 
   return (
     <div>
-      <div role="group" aria-label="How do you want to answer?" className="grid grid-cols-4 border-2 border-ink">
-        {MODES.map((m) => (
+      <div role="group" aria-label="How do you want to answer?" className="grid auto-cols-fr grid-flow-col border-2 border-ink">
+        {usable.map((m) => (
           <button
             key={m.id}
             type="button"
@@ -108,6 +110,7 @@ export function InputPicker({ task, mode, onMode, onRead }: Props) {
 }
 
 export function Privacy({ deviceFirst = false }: { deviceFirst?: boolean }) {
+  if (!hasAi) return <p className="mt-3 text-soft">The picture stays on your device. Handwriting cannot be read in this online version; type it instead.</p>
   return (
     <p className="mt-3 text-soft">
       {deviceFirst ? 'If the AI has to help, Google Gemini reads the picture.' : 'Google Gemini reads the picture.'} This app does not store it, but Google may use it to improve its products. Leave your name off the sheet. {deviceFirst ? 'That uses one AI request.' : 'Each new picture uses one AI request.'} The same picture again uses none.

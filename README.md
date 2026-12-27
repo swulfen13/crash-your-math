@@ -4,6 +4,8 @@
 
 Work out a physics or chemistry problem by hand and watch what would happen with exactly your numbers. A car that should stop at the line drives backwards out of the picture. You find the mistake, fix it and play again. Built for ConstructEd 2026; work in progress.
 
+**Try it: https://swulfen13.github.io/crash-your-math/** No account, no key. This online version has no server and therefore no AI: everything works except reading handwriting and drawings. For that, run it yourself with a Gemini key.
+
 ## What it does
 
 - 44 ready-made problems: braking, throwing, reaction equations, solution volumes, atoms, bonds, ions, metals

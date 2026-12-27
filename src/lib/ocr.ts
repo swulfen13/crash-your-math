@@ -16,7 +16,7 @@ export async function readOnDevice(picture: string): Promise<DeviceReading | nul
   let stop = () => {}
   const work = async (): Promise<DeviceReading> => {
     const { createWorker } = await import('tesseract.js')
-    const base = `${location.origin}/ocr`
+    const base = `${location.origin}${import.meta.env.BASE_URL}ocr`
     const worker = await createWorker(['eng', 'deu'], 1, { workerPath: `${base}/worker.min.js`, corePath: base, langPath: base })
     stop = () => void worker.terminate()
     const { data } = await worker.recognize(picture)

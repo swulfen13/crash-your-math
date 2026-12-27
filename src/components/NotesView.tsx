@@ -9,6 +9,7 @@ import { readOnDevice, trustworthy } from '../lib/ocr'
 import { playAnswer, playChange, titlesFor } from '../lib/problemRun'
 import { setUp, templateById, templates, vary, type Setup } from '../lib/problems'
 import type { NotesReading } from '../lib/reading'
+import { hasAi } from '../lib/server'
 import type { Run } from '../lib/simulate'
 import { termsOf, type Task } from '../lib/tasks'
 import { partsFor } from '../library/parts'
@@ -30,6 +31,7 @@ const MODES = [
   { id: 'photo', label: 'Photo' },
 ] as const
 type Mode = (typeof MODES)[number]['id']
+const usable = MODES.filter((m) => hasAi || m.id !== 'draw')
 
 /** What to write when only the problem is there. */
 const ASK: Record<Exclude<Task['kind'], 'numeric'>, string> = {
@@ -138,7 +140,11 @@ export function NotesView({ shared, onLeaveShared }: { shared?: SharedNotes; onL
     setError(null)
     const large = await resizeImage(image, 2200).catch(() => null)
     const reading = large && (await readOnDevice(large.previewUrl))
-    if (!reading || !trustworthy(reading)) return read(image)
+    if (hasAi && (!reading || !trustworthy(reading))) return read(image)
+    if (!reading?.text.trim()) {
+      setBusy(null)
+      return setError('I could not read this picture. Try a sharper photo of printed text, or type the problem.')
+    }
     setBusy(null)
     setText(reading.text)
     setMode('type')
@@ -194,8 +200,8 @@ export function NotesView({ shared, onLeaveShared }: { shared?: SharedNotes; onL
           </p>
         )}
 
-        <div role="group" aria-label="How do you want to take notes?" className="mt-4 grid grid-cols-4 border-2 border-ink">
-          {MODES.map((m) => (
+        <div role="group" aria-label="How do you want to take notes?" className="mt-4 grid auto-cols-fr grid-flow-col border-2 border-ink">
+          {usable.map((m) => (
             <button
               key={m.id}
               type="button"
@@ -223,7 +229,7 @@ export function NotesView({ shared, onLeaveShared }: { shared?: SharedNotes; onL
             {device && (
               <p className="mb-2">
                 Read on your device, without AI. Check the numbers, then press Visualize.{' '}
-                <button type="button" disabled={busy !== null} onClick={() => void read(device)} className="min-h-11 underline underline-offset-4">Not right? Let the AI read it</button>
+                {hasAi && <button type="button" disabled={busy !== null} onClick={() => void read(device)} className="min-h-11 underline underline-offset-4">Not right? Let the AI read it</button>}
               </p>
             )}
             {unsure.length > 0 && <p className="mb-2 text-margin">I am not sure I read this right: {unsure.join(' | ')}. Please check it, then press Visualize.</p>}
@@ -262,7 +268,7 @@ export function NotesView({ shared, onLeaveShared }: { shared?: SharedNotes; onL
         )}
         {mode === 'photo' && (
           <div className="mt-4">
-            <p className="mb-3">Take a picture of a problem in your book, or of your own notes. Printed text is read on your device. Only if that fails, the AI helps.</p>
+            <p className="mb-3">{hasAi ? 'Take a picture of a problem in your book, or of your own notes. Printed text is read on your device. Only if that fails, the AI helps.' : 'Take a picture of a printed problem, for example in your book. It is read on your device.'}</p>
             <label className={`inline-flex min-h-11 cursor-pointer items-center bg-ink px-5 font-bold text-paper hover:bg-black has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink ${busy ? 'opacity-50' : ''}`}>
               Choose a photo
               <input

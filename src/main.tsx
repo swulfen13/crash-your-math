@@ -14,4 +14,4 @@ createRoot(document.getElementById('root')!).render(
 )
 
 // Only in the built app. During development it would keep old files.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {})
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
