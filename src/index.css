@@ -36,3 +36,10 @@ select:focus-visible {
   0%, 45% { opacity: 1; }
   100% { opacity: 0; }
 }
+
+/* Ruled lines that scroll with the text. */
+.note-page {
+  line-height: 32px;
+  padding-block: 4px;
+  background: linear-gradient(transparent 31px, var(--color-grid) 31px) 0 4px / 100% 32px local var(--color-paper);
+}

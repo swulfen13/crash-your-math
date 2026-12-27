@@ -1,3 +1,5 @@
+import { keyFor, recall, remember } from './cache'
+
 export type ApiErrorKind =
   | 'rate_limit'
   | 'invalid'
@@ -18,6 +20,16 @@ export class ApiError extends Error {
 const KNOWN: ApiErrorKind[] = ['rate_limit', 'invalid', 'upstream', 'config', 'too_large']
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+/** The same picture is only ever sent once from this browser. */
+export async function readOnce<T>(path: string, body: object): Promise<T> {
+  const key = await keyFor(path, JSON.stringify(body))
+  const known = recall(key)
+  if (known !== undefined) return known as T
+  const fresh = await postJson<T>(path, body)
+  remember(key, fresh)
+  return fresh
+}
+
 export async function postJson<T>(
   path: string,
   body: unknown,
@@ -36,7 +48,7 @@ export async function postJson<T>(
       throw new ApiError('network')
     }
     if (res.ok) return (await res.json()) as T
-    if (res.status === 429 && attempt < 2) {
+    if (res.status === 429 && attempt < 1) {
       opts.onRetry?.(attempt + 1)
       await sleep(delay)
       continue

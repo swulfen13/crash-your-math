@@ -4,18 +4,25 @@ import type { Env } from './tasks'
 type Token = { type: 'num'; value: number } | { type: 'name' | 'op'; value: string }
 
 const SPECIAL: Record<string, string> = { '₀': '0', '½': '(1/2)', '²': '^2', '³': '^3' }
+/** Functions become one character, so their letters are never mistaken for quantities. Angles are in degrees. */
+const FUNCTIONS: Record<string, (deg: number) => number> = {
+  σ: (d) => Math.sin((d * Math.PI) / 180),
+  κ: (d) => Math.cos((d * Math.PI) / 180),
+  τ: (d) => Math.tan((d * Math.PI) / 180),
+}
+const shortNames = (text: string) => text.replace(/sqrt/gi, '√').replace(/sin/gi, 'σ').replace(/cos/gi, 'κ').replace(/tan/gi, 'τ')
 const V0 = /v\s*_?[0₀]/g
 
 function tokenize(text: string): Token[] | null {
-  const src = text
-    .replace(/sqrt/gi, '√')
+  const src = shortNames(text)
+    .replace(/°/g, '')
     .replace(/[₀½²³]/g, (c) => SPECIAL[c])
     .replace(/[−–]/g, '-')
     .replace(/[·×⋅]/g, '*')
     .replace(/[÷:]/g, '/')
     .replace(/(\d),(\d)/g, '$1.$2')
   const tokens: Token[] = []
-  const re = /\s*(?:(\d+(?:\.\d+)?|\.\d+)|(v_?0|[a-zA-Z])|([-+*/^()√]))/y
+  const re = /\s*(?:(\d+(?:\.\d+)?|\.\d+)|(v_?0|[a-zA-Z])|([-+*/^()√σκτ]))/y
   while (re.lastIndex < src.trimEnd().length) {
     const m = re.exec(src)
     if (!m) return null
@@ -50,7 +57,7 @@ export function evaluate(text: string, env: Env): number | null {
   // "2a" binds tighter than "/", so v²/2a means v²/(2a), as it does on paper.
   function adjacent(): number {
     let left = power()
-    while (tokens![i]?.type === 'name' || isOp('(', '√')) left *= power()
+    while (tokens![i]?.type === 'name' || isOp('(', '√', 'σ', 'κ', 'τ')) left *= power()
     return left
   }
   function power(): number {
@@ -65,6 +72,7 @@ export function evaluate(text: string, env: Env): number | null {
     if (t?.type === 'num') return t.value
     if (t?.type === 'name' && t.value in env) return env[t.value]
     if (t?.type === 'op' && t.value === '√') return Math.sqrt(atom())
+    if (t?.type === 'op' && t.value in FUNCTIONS) return FUNCTIONS[t.value](isOp('(') ? atom() : adjacent())
     if (t?.type === 'op' && t.value === '(') {
       const inner = sum()
       if (!isOp(')')) throw new SyntaxError()
@@ -84,7 +92,7 @@ export function evaluate(text: string, env: Env): number | null {
 
 /** Rewrites letters such as d for s, so every line uses the letters of the task. */
 export function withLetters(line: string, aliases: Record<string, string>): string {
-  let out = line.replace(/sqrt/gi, '√')
+  let out = shortNames(line)
   for (const [from, to] of Object.entries(aliases)) out = from === 'v0' ? out.replace(V0, to) : out.replaceAll(from, to)
   return out
 }

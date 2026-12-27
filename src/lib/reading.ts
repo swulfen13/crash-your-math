@@ -16,6 +16,13 @@ export interface NumericReading {
 export interface ReactionReading {
   coefficients: ReadText[]
 }
+/** A page of free notes, copied as text. */
+export interface NotesReading {
+  text: string
+  unsure: string[]
+  kind: string
+  asked: string
+}
 export type Reading = NumericReading | ReactionReading
 
 /** Only layout is changed here, never a value. An unknown unit stays empty, so the student is asked. */

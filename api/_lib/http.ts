@@ -1,4 +1,15 @@
-import { AiError } from './gemini.js'
+import { AiError, type InlinePart } from './gemini.js'
+
+const MAX_BASE64 = 4_000_000
+const TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+/** The picture as a part for Gemini, or the response that says what is wrong with it. */
+export function readImage(body: Record<string, unknown> | null): InlinePart | Response {
+  const { image, mimeType } = body ?? {}
+  if (typeof image !== 'string' || !image || typeof mimeType !== 'string' || !TYPES.includes(mimeType)) return badRequest('bad_request')
+  if (image.length > MAX_BASE64) return badRequest('too_large', 413)
+  return { inlineData: { mimeType, data: image } }
+}
 
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

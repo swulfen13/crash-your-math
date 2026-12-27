@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { friendlyMessage, postJson } from '../lib/api'
+import { friendlyMessage, readOnce } from '../lib/api'
 import { resizeImage } from '../lib/image'
 import type { Reading } from '../lib/reading'
 import { samples } from '../lib/samples'
@@ -32,7 +32,7 @@ export function InputPicker({ task, mode, onMode, onRead }: Props) {
     try {
       const picture = await resizeImage(image).catch(() => null)
       if (!picture) return setError('This picture cannot be opened here. Try a JPG or PNG.')
-      const reading = await postJson<Reading>('/api/read', { taskId: task.id, image: picture.base64, mimeType: picture.mimeType })
+      const reading = await readOnce<Reading>('/api/read', { taskId: task.id, image: picture.base64, mimeType: picture.mimeType })
       onRead(reading, { type: 'image', url: picture.previewUrl })
     } catch (e) {
       setError(friendlyMessage(e))
@@ -107,10 +107,10 @@ export function InputPicker({ task, mode, onMode, onRead }: Props) {
   )
 }
 
-function Privacy() {
+export function Privacy() {
   return (
     <p className="mt-3 text-soft">
-      Google Gemini reads the picture. This app does not store it, but Google may use it to improve its products. Leave your name off the sheet.
+      Google Gemini reads the picture. This app does not store it, but Google may use it to improve its products. Leave your name off the sheet. Each new picture uses one AI request. The same picture again uses none.
     </p>
   )
 }

@@ -38,29 +38,28 @@ function isRateLimit(e: unknown): boolean {
 export async function callGeminiJson<T>(opts: GeminiJsonOptions<T>): Promise<T> {
   const ai = getClient()
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL
-  for (let attempt = 0; attempt < 2; attempt++) {
-    let text: string | undefined
-    try {
-      const res = await ai.models.generateContent({
-        model,
-        contents: [{ role: 'user', parts: [...(opts.parts ?? []), { text: opts.prompt }] }],
-        config: {
-          responseMimeType: 'application/json',
-          responseJsonSchema: opts.schema,
-          temperature: 0,
-        },
-      })
-      text = res.text
-    } catch (e) {
-      if (isRateLimit(e)) throw new AiError('rate_limit')
-      throw new AiError('upstream', e instanceof Error ? e.message : 'upstream error')
-    }
-    try {
-      const parsed: unknown = JSON.parse(text ?? '')
-      if (opts.validate(parsed)) return parsed
-    } catch {
-      // fall through to retry
-    }
+  let text: string | undefined
+  try {
+    const res = await ai.models.generateContent({
+      model,
+      contents: [{ role: 'user', parts: [...(opts.parts ?? []), { text: opts.prompt }] }],
+      config: {
+        responseMimeType: 'application/json',
+        responseJsonSchema: opts.schema,
+        temperature: 0,
+      },
+    })
+    text = res.text
+  } catch (e) {
+    if (isRateLimit(e)) throw new AiError('rate_limit')
+    throw new AiError('upstream', e instanceof Error ? e.message : 'upstream error')
+  }
+  // One request per sheet. A second try would cost as much as the first.
+  try {
+    const parsed: unknown = JSON.parse(text ?? '')
+    if (opts.validate(parsed)) return parsed
+  } catch {
+    // not JSON
   }
   throw new AiError('invalid')
 }

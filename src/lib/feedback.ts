@@ -27,6 +27,10 @@ const TITLES: Record<NumericOutcome, string> = {
   too_little: 'That is not enough solution.',
   too_much: 'That is more solution than you need.',
   overflows: 'It overflowed.',
+  lands: 'It landed exactly on the ground.',
+  stops_in_air: 'It stopped in mid-air.',
+  into_ground: 'It went right into the ground.',
+  falls_up: 'It fell upwards.',
   less_than_nothing: 'There is nothing to pour.',
 }
 
@@ -35,7 +39,7 @@ const HINTS: Record<MistakeKind, [string, string]> = {
   sign: ['Which sign could cause that?', ''],
   factor_two: ['Is every factor from the formula still there?', 'Compare your line with the formula in your notes, piece by piece. Look for a two or a one half.'],
   square: ['Which quantity has to be squared?', 'One quantity counts twice in this formula. Say the formula out loud and compare.'],
-  root: ['Is your number already the speed, or still the speed squared?', 'Look at the left side of your formula. One more step leads from there to the speed itself.'],
+  root: ['Is your number already the one you are looking for, or still its square?', 'Look at the left side of your formula. If there is a square on it, one more step is missing.'],
   unit: ['Do all your numbers use the same units?', 'Write the unit behind every number, then check whether the unit you chose for the result fits.'],
   decimal: ['Where does the decimal point belong?', 'Estimate first without a calculator. Is your result a sensible size?'],
   formula: ['Does your formula really connect these quantities?', 'Calculate with the units alone. Does the right unit come out?'],

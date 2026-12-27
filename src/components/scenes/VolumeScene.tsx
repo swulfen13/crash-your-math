@@ -1,12 +1,21 @@
 import { formatNumber } from '../../lib/format'
 import type { VolumeRun } from '../../lib/simulate'
 import { glassPath, liquidPath } from '../../library/parts'
-import { halfWidth, levelAt, vessels } from '../../library/vessels'
+import { halfWidth, levelAt, vessels, type Vessel } from '../../library/vessels'
 import { INK, Note, RED, type SceneProps } from './shared'
 
 const TABLE = 222
 const TALL = 150
 const WATER = '#8fc6e8'
+
+/** Spreads the particles evenly in the liquid. Same input, same places. */
+function spread(count: number, vessel: Vessel, cx: number, level: number): [number, number][] {
+  return Array.from({ length: count }, (_, i) => {
+    const height = level * (0.05 + 0.9 * ((i * 0.56984) % 1))
+    const side = 2 * ((i * 0.754878 + 0.5) % 1) - 1
+    return [cx + side * (halfWidth(vessel, height) - 7), TABLE - TALL * height]
+  })
+}
 
 export function VolumeScene({ run, progress, width, started, part }: SceneProps<VolumeRun>) {
   const vessel = vessels[part]
@@ -33,11 +42,12 @@ export function VolumeScene({ run, progress, width, started, part }: SceneProps<
       )}
       {level > 0 && <path d={liquidPath(vessel, cx, TABLE, TALL, level)} fill={WATER} />}
       {pouring && <rect x={cx - 4} y="0" width="8" height={TABLE - TALL * level} fill={WATER} />}
+      {run.dots && level > 0 && spread(run.dots, vessel, cx, level).map(([x, y], i) => <circle key={i} cx={x} cy={y} r="3.5" fill={INK} />)}
       <path d={glassPath(vessel, cx, TABLE, TALL)} fill="none" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
       <path d={mark} stroke="var(--color-paper)" strokeWidth="7" />
       <path d={mark} stroke={RED} strokeWidth="3" strokeDasharray="8 5" />
-      <text x={cx + markHalf + 6} y={markY + 5} fontSize="14" fontWeight="700" fill={RED}>needed</text>
-      {started && progress === 1 && <Note x={cx} y={34} width={width}>{`${formatNumber(run.volume)} L`}</Note>}
+      <text x={cx + markHalf + 6} y={markY + 5} fontSize="14" fontWeight="700" fill={RED}>{run.markLabel ?? 'needed'}</text>
+      {started && progress === 1 && !run.quiet && <Note x={cx} y={34} width={width}>{`${formatNumber(run.volume)} L`}</Note>}
     </>
   )
 }

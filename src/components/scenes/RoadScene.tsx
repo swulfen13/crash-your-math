@@ -27,12 +27,13 @@ export function RoadScene({ run, progress, width, started, part }: SceneProps<Ro
       <path d={`M0 ${ROAD}H${width}`} stroke={INK} strokeWidth="2.5" />
       <path d={`M${startX} ${ROAD}v14`} stroke={INK} strokeWidth="2.5" />
       {lineX - startX > 90 && <text x={startX} y={ROAD + 30} fontSize="14" textAnchor="middle" fill={INK}>start</text>}
-      <StopLine x={lineX} ground={ROAD} label={run.showLine ? `stop line, ${run.line} m` : 'stop line'} />
+      <StopLine x={lineX} ground={ROAD} label={run.lineLabel ?? (run.showLine ? `stop line, ${run.line} m` : 'stop line')} />
       {Math.abs(x) * scale > 1 && (
         <path d={`M${startX} ${ROAD + 7}H${px(x)}`} stroke={INK} strokeWidth="3" strokeDasharray="7 5" opacity=".55" />
       )}
+      {run.ghost && <g opacity=".3"><VehicleArt id={part} nose={px(run.ghost(run.duration * progress))} ground={ROAD} length={carLength} /></g>}
       <VehicleArt id={part} nose={px(x)} ground={ROAD} length={carLength} />
-      {started && progress === 1 && (
+      {started && progress === 1 && !run.quiet && (
         <Note x={px(x)} y={70} width={width}>{run.outcome === 'never_stops' ? 'and gone' : `${formatNumber(x)} m`}</Note>
       )}
     </>

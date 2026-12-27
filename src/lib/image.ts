@@ -1,4 +1,4 @@
-export const MAX_EDGE = 1600
+export const MAX_EDGE = 1280
 
 export function fitWithin(w: number, h: number, max = MAX_EDGE): { w: number; h: number } {
   const longest = Math.max(w, h)

@@ -114,3 +114,53 @@ it('every example sheet has a mistake the app can read and find', () => {
     expect(Object.values(c.steps), task.id).not.toContain('unclear')
   }
 })
+
+it('notes: plays the own calculation, then explains what depends on what, without a request', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  localStorage.clear()
+  render(<App />)
+  await user.click(button('My notes'))
+  await user.type(screen.getByLabelText('Notes'), 'A car drives at 20 m/s and brakes with 5 m/s². How far does it roll?\ns = v²/a = 20²/5 = 80 m')
+  await user.click(button('Visualize'))
+  expect(screen.getByText('It rolled past the line.')).toBeVisible()
+  expect(screen.getByText('Is every factor from the formula still there?')).toBeVisible()
+  await user.click(screen.getAllByRole('button', { name: 'Double' })[0])
+  expect(screen.getByText('becomes 4 times as big')).toBeVisible()
+  expect(screen.queryByText('It rolled past the line.')).toBeNull()
+  await user.click(button('Play my calculation'))
+  expect(screen.getByText('It rolled past the line.')).toBeVisible()
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it('notes: a problem alone never shows its answer', async () => {
+  const user = userEvent.setup()
+  localStorage.clear()
+  const { container } = render(<App />)
+  await user.click(button('My notes'))
+  await user.type(screen.getByLabelText('Notes'), 'A car at 20 m/s brakes with 5 m/s².')
+  await user.click(button('Visualize'))
+  expect(screen.getByText('What are you looking for?')).toBeVisible()
+  await user.selectOptions(screen.getByLabelText('Looking for'), 'braking distance')
+  expect(screen.getByText('What depends on what?')).toBeVisible()
+  await user.click(screen.getAllByRole('button', { name: 'Half' })[0])
+  expect(container.textContent).not.toMatch(/\b40\b/)
+})
+
+it('notes: the same photo costs one request, not two', async () => {
+  const user = userEvent.setup()
+  localStorage.clear()
+  const fetch = vi.fn(async () => new Response(JSON.stringify({ text: 'Mg + O2 -> MgO', unsure: [], kind: 'other', asked: 'none' })))
+  vi.stubGlobal('fetch', fetch)
+  render(<App />)
+  await user.click(button('My notes'))
+  const file = new File(['x'], 'book.jpg', { type: 'image/jpeg' })
+  for (let i = 0; i < 2; i++) {
+    await user.click(button('Photo'))
+    await user.upload(screen.getByLabelText('Choose a photo'), file)
+    expect(await screen.findByText('One oxygen atom left alone.')).toBeVisible()
+    expect(screen.getByLabelText('Notes')).toHaveValue('Mg + O2 -> MgO')
+  }
+  expect(fetch).toHaveBeenCalledTimes(1)
+})

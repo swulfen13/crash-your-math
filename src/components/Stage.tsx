@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { formatNumber } from '../lib/format'
 import { playbackSeconds, type Run } from '../lib/simulate'
 import type { Task } from '../lib/tasks'
+import { FallScene } from './scenes/FallScene'
 import { HeightScene } from './scenes/HeightScene'
 import { KickScene } from './scenes/KickScene'
 import { ReactionScene } from './scenes/ReactionScene'
@@ -10,7 +11,8 @@ import { HEIGHT } from './scenes/shared'
 import { VolumeScene } from './scenes/VolumeScene'
 
 interface Props {
-  task: Task
+  /** Only needed for reactions. */
+  task?: Task
   run: Run
   /** Library part for physics scenes and glassware. */
   part: string
@@ -27,17 +29,20 @@ const LABELS: Record<Run['kind'], string> = {
   road: 'Road with a vehicle and a stop line',
   kick: 'Field with a ball and a goal',
   height: 'House with a balcony and a ball in the air',
+  fall: 'Tower with something falling to the ground',
   volume: 'Glass with a mark for the needed amount',
   reaction: 'Molecules before and after the reaction',
 }
 
 function readout(run: Run, t: number): string {
+  if ('quiet' in run && run.quiet) return ''
   switch (run.kind) {
     case 'road':
       return `Speed: ${formatNumber(run.speed(t))} m/s · Time: ${formatNumber(t)} s`
     case 'kick':
       return `Height: ${formatNumber(run.at(t).y)} m · Time: ${formatNumber(t)} s`
     case 'height':
+    case 'fall':
       return `Time: ${formatNumber(t)} s`
     case 'volume':
       return `Poured: ${formatNumber((Math.max(run.volume, 0) * t) / run.duration)} L`
@@ -100,8 +105,9 @@ export function Stage({ task, run, part, play, onEnd, cover }: Props) {
           {run.kind === 'road' && <RoadScene run={run} {...scene} />}
           {run.kind === 'kick' && <KickScene run={run} {...scene} />}
           {run.kind === 'height' && <HeightScene run={run} {...scene} />}
+          {run.kind === 'fall' && <FallScene run={run} {...scene} />}
           {run.kind === 'volume' && <VolumeScene run={run} {...scene} />}
-          {run.kind === 'reaction' && task.kind === 'reaction' && <ReactionScene task={task} run={run} {...scene} />}
+          {run.kind === 'reaction' && task?.kind === 'reaction' && <ReactionScene task={task} run={run} {...scene} />}
         </svg>
         {covered && <div aria-hidden className="sheet-fade absolute inset-0 grid place-items-center overflow-hidden bg-paper">{cover}</div>}
       </div>

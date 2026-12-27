@@ -29,10 +29,10 @@ export function KickScene({ run, progress, width, started, part }: SceneProps<Ki
       {city.x < width && city.w > 12 && <City x={city.x} ground={GROUND} width={city.w} />}
       <path d={`M0 ${GROUND}H${width}`} stroke={INK} strokeWidth="2.5" />
       <path d={`M${px(0)} ${GROUND}v12`} stroke={INK} strokeWidth="2.5" />
-      <Goal x={goalX} ground={GROUND} height={goalHeight} label={`goal, ${run.goal} m`} />
+      <Goal x={goalX} ground={GROUND} height={goalHeight} label={run.goalLabel ?? `goal, ${run.goal} m`} />
       <polyline points={trail.map((p) => `${px(p.x)},${py(p.y) - 10}`).join(' ')} fill="none" stroke={INK} strokeWidth="2.5" strokeDasharray="6 5" opacity=".55" />
       <BallArt id={part} x={px(ball.x)} y={py(ball.y) - 10} />
-      {started && progress === 1 && <Note x={px(ball.x)} y={34} width={width}>{`lands at ${formatNumber(ball.x)} m`}</Note>}
+      {started && progress === 1 && !run.quiet && <Note x={px(ball.x)} y={34} width={width}>{`lands at ${formatNumber(ball.x)} m`}</Note>}
     </>
   )
 }

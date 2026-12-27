@@ -6,7 +6,7 @@ type Stroke = Point[]
 
 const RATIO = 0.75
 
-export function DrawPad({ busy, onRead }: { busy: boolean; onRead: (image: Blob) => void }) {
+export function DrawPad({ busy, label = 'Read my sheet', onRead }: { busy: boolean; label?: string; onRead: (image: Blob) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [strokes, setStrokes] = useState<Stroke[]>([])
   const current = useRef<{ id: number; points: Stroke } | null>(null)
@@ -67,7 +67,7 @@ export function DrawPad({ busy, onRead }: { busy: boolean; onRead: (image: Blob)
       />
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" disabled={busy || !strokes.length} onClick={() => canvas.current?.toBlob((b) => b && onRead(b), 'image/png')} className="min-h-11 bg-ink px-5 font-bold text-paper hover:bg-black disabled:opacity-50">
-          Read my sheet
+          {label}
         </button>
         <button type="button" disabled={busy || !strokes.length} onClick={() => setStrokes((s) => s.slice(0, -1))} className={small}>Undo</button>
         <button type="button" disabled={busy || !strokes.length} onClick={() => setStrokes([])} className={small}>Clear</button>

@@ -1,4 +1,5 @@
 import { near } from './check'
+import type { FallRun } from './problemRun'
 import type { ReactionRun } from './reaction'
 import { truthOf, type NumericTask } from './tasks'
 
@@ -8,6 +9,10 @@ export interface RoadRun {
   /** Seconds in the world of the task. */
   duration: number
   line: number
+  lineLabel?: string
+  /** The situation as given, shown faintly for comparison. */
+  ghost?: (t: number) => number
+  quiet?: boolean
   /** Only when the distance is given in the task. */
   showLine: boolean
   /** Position of the car's nose in metres; the start is 0. */
@@ -20,6 +25,8 @@ export interface KickRun {
   outcome: 'lands_at_goal' | 'lands_short' | 'lands_far' | 'wrong_way' | 'never_flies'
   duration: number
   goal: number
+  goalLabel?: string
+  quiet?: boolean
   range: number
   speed: number
   at: (t: number) => { x: number; y: number }
@@ -39,12 +46,16 @@ export interface VolumeRun {
   volume: number
   needed: number
   capacity: number
+  markLabel?: string
+  quiet?: boolean
+  /** Dissolved particles to draw. */
+  dots?: number
 }
-export type Run = RoadRun | KickRun | HeightRun | VolumeRun | ReactionRun
+export type Run = RoadRun | KickRun | HeightRun | VolumeRun | FallRun | ReactionRun
 export type Outcome = Run['outcome']
 
 /** Follows the student's number literally, even when the result looks impossible. */
-export function simulate(task: NumericTask, value: number): Exclude<Run, ReactionRun> {
+export function simulate(task: NumericTask, value: number): Exclude<Run, ReactionRun | FallRun> {
   if (!Number.isFinite(value)) throw new RangeError('value must be finite')
   switch (task.scene) {
     case 'road':
