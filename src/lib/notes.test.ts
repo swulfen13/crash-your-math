@@ -7,7 +7,7 @@ function run(text: string) {
   if (notes?.type !== 'problem' || !notes.working) throw new Error('no working found in: ' + text)
   const checked = checkWorking(notes.problem, notes.working)
   if (!checked) throw new Error('unreadable: ' + text)
-  return { ...checked, notes, run: playAnswer(checked.setup, checked.check.played!) }
+  return { ...checked, notes, run: playAnswer(checked.setup, checked.played) }
 }
 
 const CAR = 'A car drives at 72 km/h and brakes with 5 m/s². How far does it roll?\n'
@@ -30,6 +30,21 @@ const right: [string, string][] = [
   ['litres and millilitres', 'How many mL of a 0.5 mol/L solution contain 0.1 mol of salt?\nV = n/c = 0.1/0.5 = 0.2 L = 200 mL'],
   ['millilitres first', 'How many mL of a 0.5 mol/L solution contain 0.1 mol of salt?\nV = 0.1/0.5 = 200 mL = 0.2 L'],
   ['German with a decimal comma', 'Wie viel mL einer Lösung mit c = 0,5 mol/L enthalten 0,1 mol Salz?\nV = n/c = 0,1/0,5 = 0,2 L'],
+  ['kilometres and hours', 'A car drives at a constant 90 km/h for 2 h. How far does it get?\ns = v·t = 90·2 = 180 km'],
+  ['speeding up', 'A motorbike accelerates from rest with 4 m/s² for 5 s. How far does it get?\ns = a·t²/2 = 4·5²/2 = 50 m'],
+  ['speeding up, only given lines', 'v = 20 m/s\nt = 5 s\na = ?\na = v/t = 20/5 = 4 m/s²'],
+  ['force', 'A force pushes a 1200 kg car with an acceleration of 2 m/s². What force is it?\nF = m·a = 1200·2 = 2400 N = 2.4 kN'],
+  ['spring in centimetres', 'A spring has a spring constant of 2 N/cm. How far does it stretch with 10 N?\ns = F/k = 10/2 = 5 cm'],
+  ['spring in German letters', 'Eine Feder mit 200 N/m wird mit 10 N belastet. Wie weit dehnt sie sich?\ns = F/D = 10/200 = 0,05 m'],
+  ['lifting', 'You lift a 5 kg crate 2 m high. How much energy does it take?\nE = m·g·h = 5·10·2 = 100 J'],
+  ['Ohm with U', 'Welcher Strom fließt bei 230 V und 46 Ω?\nI = U/R = 230/46 = 5 A'],
+  ['Ohm with V', 'A lamp has a resistance of 20 ohm at 12 V. What current flows?\nI = V/R = 12 V / 20 Ω = 0.6 A = 600 mA'],
+  ['kiloohm and milliampere', 'What current flows through 2 kΩ at 10 V?\nI = U/R = 10/2 = 5 mA'],
+  ['power', 'A 230 V heater draws 8 A. What is its power?\nP = U·I = 230·8 = 1840 W = 1.84 kW'],
+  ['density in grams', 'Iron has a density of 7.9 g/cm³. What is the mass of 20 cm³?\nm = ρ·V = 7.9·20 = 158 g'],
+  ['density in kilograms', 'Concrete has a density of 2400 kg/m³. What is the mass of 2 m³?\nm = ρ·V = 2400·2 = 4800 kg'],
+  ['molar mass', 'How many moles are 36 g of water? The molar mass is 18 g/mol.\nn = m/M = 36 g / 18 g/mol = 2 mol'],
+  ['only letters', 'R = 20 Ω\nU = 12 V\nI = ?\nI = U/R = 0.6 A'],
   ['steady speed', 'A train drives at a constant 30 m/s for 2 min. How far does it get?\ns = v·t = 30·120 = 3600 m'],
 ]
 const wrong: [string, string, string, string][] = [
@@ -40,6 +55,9 @@ const wrong: [string, string, string, string][] = [
   ['turned the fraction over', 'How many mL of a 0.5 mol/L solution contain 0.1 mol of salt?\nV = c/n = 0.5/0.1 = 5 L', 'formula', 'overflows'],
   ['slipped a decimal', 'You throw a ball with 20 m/s. How far does it fly?\nd = v²/g = 400/9.81 = 408 m', 'decimal', 'lands_far'],
   ['got a minus sign', CAR + 's = v0²/(2a)\ns = 20²/(2·(-5)) = -40 m', 'sign', 'runs_backwards'],
+  ['multiplied instead of divided', 'What current flows through 20 Ω at 12 V?\nI = U·R = 12·20 = 240 A', 'formula', 'too_big'],
+  ['forgot the kilo', 'A force pushes a 500 g toy car with 2 m/s². What force is it?\nF = m·a = 500·2 = 1000 N', 'unit', 'stops_past'],
+  ['turned the density over', 'Iron has a density of 7.9 g/cm³. What volume do 158 g have?\nV = ρ/m = 7.9/158 = 0.05 cm³', 'formula', 'too_small'],
   ['stopped before the end', CAR + 's = v²/a', 'factor_two', 'stops_past'],
 ]
 
@@ -50,7 +68,7 @@ describe('reading free notes', () => {
     expect(r.check.steps).not.toMatchObject({ substitution: 'unclear' })
     expect(r.check.firstWrong).toBeNull()
     expect(r.unitNote).toBeNull()
-    expect(['stops_at_line', 'lands', 'lands_at_goal', 'fits']).toContain(r.run.outcome)
+    expect(['stops_at_line', 'lands', 'lands_at_goal', 'fits', 'just_right']).toContain(r.run.outcome)
   })
 
   it.each(wrong)('finds and plays: %s', (_, text, kind, outcome) => {
@@ -107,4 +125,10 @@ describe('reading free notes', () => {
         if (n?.type === 'problem' && n.working) checkWorking(n.problem, n.working)
       }, text).not.toThrow()
   })
+})
+
+it('asks about forgotten gravity, not about the decimal point', () => {
+  const notes = readNotes('How much energy does it take to lift 5 kg by 2 m?\n\nE = 5·2 = 10 J')
+  if (notes?.type !== 'problem' || !notes.working) throw new Error('not read')
+  expect(checkWorking(notes.problem, notes.working)?.check.firstWrong?.kind).toBe('missing')
 })

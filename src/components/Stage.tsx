@@ -6,6 +6,8 @@ import { AtomScene } from './scenes/AtomScene'
 import { FallScene } from './scenes/FallScene'
 import { HeightScene } from './scenes/HeightScene'
 import { KickScene } from './scenes/KickScene'
+import { LampScene } from './scenes/LampScene'
+import { LoadScene } from './scenes/LoadScene'
 import { MetalScene } from './scenes/MetalScene'
 import { ReactionScene } from './scenes/ReactionScene'
 import { RoadScene } from './scenes/RoadScene'
@@ -33,6 +35,7 @@ const LABELS: Record<Run['kind'], string> = {
   kick: 'Field with a ball and a goal',
   height: 'House with a balcony and a ball in the air',
   fall: 'Tower with something falling to the ground',
+  gauge: 'Your amount next to the right amount',
   volume: 'Glass with a mark for the needed amount',
   reaction: 'Molecules before and after the reaction',
   atom: 'Atom with a nucleus and electron shells',
@@ -53,6 +56,7 @@ function readout(run: Run, t: number): string {
     case 'volume':
       return `Poured: ${formatNumber((Math.max(run.volume, 0) * t) / run.duration)} L`
     case 'reaction':
+    case 'gauge':
       return ''
     // Only once everything has arrived.
     case 'atom':
@@ -119,6 +123,7 @@ export function Stage({ task, run, part, play, onEnd, cover }: Props) {
           {run.kind === 'kick' && <KickScene run={run} {...scene} />}
           {run.kind === 'height' && <HeightScene run={run} {...scene} />}
           {run.kind === 'fall' && <FallScene run={run} {...scene} />}
+          {run.kind === 'gauge' && (run.art === 'lamp' ? <LampScene run={run} {...scene} /> : <LoadScene run={run} {...scene} />)}
           {run.kind === 'volume' && <VolumeScene run={run} {...scene} />}
           {run.kind === 'reaction' && task?.kind === 'reaction' && <ReactionScene task={task} run={run} {...scene} />}
           {run.kind === 'atom' && <AtomScene run={run} {...scene} />}

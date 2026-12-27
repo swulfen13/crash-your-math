@@ -74,7 +74,7 @@ function readSalt(text: string): CountNotes | null {
       const twoKinds = cations.filter((c) => c.formula === cation.formula).length > 1
       const named = free && !twoKinds && new RegExp(`(?:${cation.name}|${cation.de})[\\s-]*(?:${anion.name}|${anion.de})(?!\\p{L})`, 'iu').test(text)
       const part = (i: Ion) => (i.group ? `(?:\\(${i.formula}\\)(\\d+)|${i.formula}(?!\\d))` : `${i.formula}(\\d*)`)
-      const formula = lastMatch(text, new RegExp(`(?<![A-Za-z(])${cation.formula}(\\d*)${part(anion)}(?![A-Za-z\\d+(]|-(?!>))`, 'g'))
+      const formula = lastMatch(text, new RegExp(`(?<![A-Za-z(])${part(cation)}${part(anion)}(?![A-Za-z\\d+(]|-(?!>))`, 'g'))
       if (!both && !named && !(free && !twoKinds && formula)) continue
       // "1 Mg2+ and 2 Cl-" works as well as MgCl2.
       const spoken = [cation, anion].map((i) => lastMatch(text, new RegExp(`(\\d+)\\s*[x×*·]?\\s*(?<![A-Za-z])${ionPattern(i)}`, 'g'))?.[1])

@@ -65,7 +65,7 @@ function arrange(task: NumericTask, answer: Answer): { formula: string; substitu
     substitution = `${task.target} = ${sides.slice(2).join('=')}`
   }
   const otherLetters = formula.replace(/√/g, '').replaceAll(task.target, '')
-  if (formula && !/[a-z]/i.test(otherLetters)) {
+  if (formula && !/[a-zρ]/i.test(otherLetters)) {
     substitution = withLetters(answer.formula.trim(), task.aliases)
     formula = ''
   }

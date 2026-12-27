@@ -25,6 +25,8 @@ describe('charges in notes', () => {
     ['Magnesiumchlorid: MgCl2', 'All charges cancel out.'],
     ['calcium nitrate is CaNO3', 'One plus charge left over.'],
     ['calcium nitrate is Ca(NO3)2', 'All charges cancel out.'],
+    ['Ammoniumsulfat: (NH4)2SO4', 'All charges cancel out.'],
+    ['Ca2+ and PO4^3- make Ca3(PO4)2', 'All charges cancel out.'],
     ['1 Fe3+ and 2 Cl-', 'One plus charge left over.'],
     ['Al + Cu2+ -> Al3+ + Cu', 'One electron found no ion.'],
     ['2 Al + 3 Cu²⁺ → 2 Al³⁺ + 3 Cu', 'Every electron found an ion.'],

@@ -5,20 +5,23 @@ import type { Molecule } from '../../library/molecules'
 import { clamp, ease, HEIGHT, INK, RED, type SceneProps } from './shared'
 
 /** Places molecules in a grid inside [from, to]. */
-function grid(count: number, from: number, to: number) {
+function grid(count: number, from: number, to: number, reach = { x: 3, y: 2.5 }) {
   const cols = clamp(Math.ceil(Math.sqrt((count * (to - from)) / (HEIGHT - 30))), 1, count)
   const rows = Math.ceil(count / cols)
   const cell = { w: (to - from) / cols, h: (HEIGHT - 30) / rows }
   return {
-    unit: Math.min(cell.w / 6, cell.h / 5, 17),
+    unit: Math.min(cell.w / (2 * reach.x), cell.h / (2 * reach.y), 17),
     at: (i: number) => ({ x: from + cell.w * ((i % cols) + 0.5), y: 15 + cell.h * (Math.floor(i / cols) + 0.5) }),
   }
 }
 
 export function ReactionScene({ task, run, progress, width }: SceneProps<ReactionRun> & { task: ReactionTask }) {
   const middle = width / 2
-  const leftGrid = grid(run.left.length, 8, middle - 18)
-  const rightGrid = grid(run.right.length, middle + 18, width - 8)
+  // Big molecules need more room, so everything gets smaller together.
+  const atoms = [...task.reactants, ...task.products].flatMap((m) => m.atoms)
+  const reach = { x: Math.max(3, ...atoms.map((a) => Math.abs(a.dx) + 1.2)), y: Math.max(2.5, ...atoms.map((a) => Math.abs(a.dy) + 1.2)) }
+  const leftGrid = grid(run.left.length, 8, middle - 18, reach)
+  const rightGrid = grid(run.right.length, middle + 18, width - 8, reach)
   const r = Math.min(leftGrid.unit, rightGrid.unit)
   const spot = (g: typeof leftGrid, types: number[], from: Molecule[], place: { molecule: number; slot: number }) => {
     const centre = g.at(place.molecule)

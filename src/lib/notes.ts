@@ -1,7 +1,7 @@
 import { readCharges } from './chargeNotes'
 import { check, type Answer, type Check } from './check'
 import { chain, solveFor, withLetters } from './expression'
-import { setUp, templateById, UNITS, type Given, type Problem, type Setup, type Template, type Values } from './problems'
+import { setUp, convert, kindOfUnit, templateById, templates, UNITS, type Given, type Problem, type Setup, type Template, type Values } from './problems'
 import { askedIn, findReaction, givenIn, kindOf, normalUnit } from './understand'
 import type { MistakeKind, NumericTask, CountTask } from './tasks'
 
@@ -10,10 +10,15 @@ export type Notes =
   | { type: 'counts'; task: CountTask; counts: number[] | null }
   | { type: 'problem'; problem: Problem; working: Working | null }
 
+/** Part of a calculation. A plain number keeps its unit, so it can be read in any set of units. */
+type Step = string | { value: number; unit: string }
+
 export interface Working {
   /** Lines with letters. More than one when the student rearranged a formula. */
   formulas: string[]
-  substitution: string
+  steps: Step[]
+  /** One line with numbers that still contains the wanted letter. */
+  equation: string
   /** Empty when the student stopped before a final number. */
   result: string
   unit: string
@@ -31,24 +36,41 @@ const ALIASES: Record<Template['id'], Record<string, string>> = {
   fall: { s: 'h', d: 'h', x: 'h', H: 'h' },
   throw: { v0: 'v', s: 'd', x: 'd', R: 'd', α: 'w', θ: 'w', φ: 'w' },
   solution: {},
+  accelerate: { d: 's', x: 's' },
+  force: {},
+  spring: { D: 'k', x: 's', d: 's' },
+  lift: { W: 'E', s: 'h' },
+  ohm: { V: 'U' },
+  power: { V: 'U' },
+  density: { d: 'ρ', D: 'ρ' },
+  molar: {},
 }
 
-const UNIT = '(?:km|cm|mm|mmol|mol|mL|ml|min|m|s|h|L|l)(?:²|³|\\^[23]|[23](?!\\d))?'
-const UNITS_IN_LINE = new RegExp(`(?<=[\\d).²])\\s*(?:${UNIT}(?:\\s*/\\s*${UNIT})?(?![A-Za-z0-9₀])|°)`, 'g')
-const PLAIN = /^([-+]?\d+(?:[.,]\d+)?)\s*(\D*)$/
+const POWER = '(?:²|³|\\^[23]|[23](?!\\d))?'
+const SINGLE = '(?:km|cm|mmol|mm|mol|mL|ml|min|mA|mV|mg|kg|kN|kJ|kW|kV|kΩ|[Oo]hm|m|s|h|L|l|g|N|J|W|V|A|Ω)'
+// Only real compound units: in √(2s/g) both letters are quantities.
+const COMPOUND = '(?:km\\s*/\\s*h|(?:m|kg|N)\\s*/\\s*(?:s|m|cm)|k?g\\s*/\\s*(?:mol|cm|m[Ll]|[Ll])|mol\\s*/\\s*[Ll]|m[²2]\\s*/\\s*s)'
+const UNITS_IN_LINE = new RegExp(`(?<=[\\d).²³])\\s*(?:(?:${COMPOUND}|${SINGLE})${POWER}(?![A-Za-z0-9₀])|°)`, 'g')
+/** One number, maybe with a unit such as m/s². "90·2" is a calculation. */
+const PLAIN = /^([-+]?\d+(?:[.,]\d+)?)\s*((?:[\p{L}°][^\d·*+()]*[23]?)?)[.\s]*$/u
 const withoutUnits = (text: string) => text.replace(UNITS_IN_LINE, '')
-const wordsIn = (line: string) => line.replace(/sqrt|sin|cos|tan|mmol|mol|min/gi, ' ').match(/\p{L}{3,}/gu)?.length ?? 0
+const wordsIn = (line: string) => line.replace(/sqrt|sin|cos|tan|mmol|mol|min|ohm/gi, ' ').match(/\p{L}{3,}/gu)?.length ?? 0
 /** One odd word after "s =" is a scribble in a calculation, not a sentence. */
 const STARTS_WITH_LETTER = /^\s*(?:v\s*_?[0₀]|\p{L})\s*=/u
 const ANSWER = /^(?:answer|result|antwort|ergebnis)\b[\s:]*/i
 
 function bySymbols(lines: string[]): string | undefined {
-  const left = new Set(lines.map((l) => l.split('=')[0].trim().replace(/v\s*_?[0₀]/, 'v0')))
-  const any = (...s: string[]) => s.some((x) => left.has(x))
-  if (any('n', 'c', 'V')) return 'solution'
-  if (any('h', 'g', 'H')) return 'fall'
-  if (any('a', 'v0')) return 'braking'
-  return any('v', 's', 't', 'd') ? 'steady' : undefined
+  const left = [...new Set(lines.map((l) => l.split('=')[0].trim().replace(/v\s*_?[0₀]/, 'v0')))].filter((s) => /^(v0|\p{L})$/u.test(s))
+  // The kind that knows most of the letters. The units decide between kinds that share letters.
+  const units = lines.map((l) => kindOfUnit(normalUnit(PLAIN.exec(l.split('=').at(-1)!.trim())?.[2] ?? '')))
+  let best: { id: string; score: number } | null = null
+  for (const t of templates) {
+    const known = left.filter((s) => t.quantities.some((q) => q.symbol === withLetters(s, ALIASES[t.id]) || (t.id === 'braking' && s === 'v')))
+    const fits = t.quantities.filter((q) => units.includes(kindOfUnit(q.unit))).length
+    const score = known.length * 2 + fits + known.filter((s) => t.quantities.some((q) => q.symbol === s)).length * 0.1
+    if (known.length === left.length && known.length > 0 && (!best || score > best.score)) best = { id: t.id, score }
+  }
+  return best?.id
 }
 
 export function readNotes(text: string, choice: Choice = {}): Notes | null {
@@ -108,14 +130,14 @@ function arrange(lines: string[], asked: string, aliased: (s: string) => string)
     return asked === 'v0' && !/v0/.test(out) ? out.replace(/v/g, 'v0') : out
   }
   const isAsked = (side: string) => letters(side).trim() === asked
-  const others = (s: string) => /[a-z]/i.test(letters(s).replaceAll(asked, ''))
+  const others = (s: string) => /[a-zρ]/i.test(letters(s).replaceAll(asked, ''))
   const formulas: string[] = []
-  let numbers: string[] = []
+  const steps: Step[] = []
   let result: { value: string; unit: string } | null = null
   let equation = ''
   // "= 200 mL = 0.2 L": the earlier number was a step, not the result.
   const keep = () => {
-    if (result) numbers.push(String(Number(result.value.replace(',', '.')) * (UNITS[result.unit]?.factor ?? 1)))
+    if (result) steps.push({ value: Number(result.value.replace(',', '.')), unit: result.unit })
   }
 
   let onAsked = false
@@ -142,35 +164,56 @@ function arrange(lines: string[], asked: string, aliased: (s: string) => string)
       if (plain) {
         keep()
         result = { value: plain[1], unit: normalUnit(plain[2]) }
-      } else if (/[a-z]/i.test(letters(clean))) formulas.push(`${asked} = ${letters(side)}`)
+      } else if (/[a-zρ]/i.test(letters(clean))) formulas.push(`${asked} = ${letters(side)}`)
       else {
         keep()
         result = null
-        numbers.push(clean)
+        steps.push(clean)
       }
     }
   }
-  if (equation) numbers = []
-  if (!formulas.length && !numbers.length && !equation && !result) return null
-  return { formulas, substitution: equation || (numbers.length ? `${asked} = ${numbers.join(' = ')}` : ''), result: result?.value ?? '', unit: result?.unit ?? '' }
+  if (!formulas.length && !steps.length && !equation && !result) return null
+  return { formulas, steps, equation, result: result?.value ?? '', unit: result?.unit ?? '' }
 }
 
-const latexUnit = (unit: string) => (unit === '°' ? '^\\circ' : `\\ \\mathrm{${unit.replace('²', '^2')}}`)
+/** The line with numbers, with plain steps converted to the unit used for checking. */
+function substitutionIn(working: Working, asked: string, unit: string): string {
+  if (working.equation || !working.steps.length) return working.equation
+  return `${asked} = ${working.steps.map((s) => (typeof s === 'string' ? s : (convert(s.value, s.unit, unit) ?? s.value))).join(' = ')}`
+}
+
+const latexUnit = (unit: string) => (unit === '°' ? '^\\circ' : `\\ \\mathrm{${unit.replace('²', '^2').replace('³', '^3').replace('Ω', '\\Omega ')}}`)
+
+const LOOK: Record<Template['id'], [NumericTask['scene'], string]> = {
+  steady: ['road', 'car'],
+  accelerate: ['road', 'motorbike'],
+  braking: ['road', 'car'],
+  force: ['road', 'truck'],
+  throw: ['kick', 'football'],
+  fall: ['height', 'apple'],
+  solution: ['volume', 'beaker'],
+  spring: ['load', 'weight'],
+  lift: ['load', 'crate'],
+  density: ['load', 'brick'],
+  molar: ['load', 'sack'],
+  ohm: ['lamp', ''],
+  power: ['lamp', ''],
+}
 
 /** Turns any problem into the kind of task the step check already knows. */
 export function taskFor(setup: Setup, known: Values = setup.all): NumericTask {
   const { template, asked, inputs, all } = setup
   const truth = known[asked.symbol]
-  const flipped = known.a !== undefined && known.a < 0
+  const flipped = known.a < 0
   const sample = (factors: number[]): Values => {
     const k: Values = {}
     // Assumed values stay, because the student may have written them as plain numbers.
-    inputs.forEach((i, n) => (k[i.quantity.symbol] = i.value * (i.said && i.quantity.symbol !== 'w' ? factors[n % factors.length] : 1)))
+    inputs.forEach((i, n) => (k[i.quantity.symbol] = i.value * (i.said && !['w', 'g'].includes(i.quantity.symbol) ? factors[n % factors.length] : 1)))
     const out = template.solve(k)!
     return { ...known, ...out, ...(flipped ? { a: -out.a } : {}) }
   }
-  const squared = { braking: 'v0', fall: 't', throw: 'v' }[template.id as string]
-  const rooted = Math.sqrt(Math.abs(truth)) !== truth && ['v0', 't', 'v'].includes(asked.symbol) && template.id !== 'steady'
+  const squared = { braking: 'v0', accelerate: 't', fall: 't', throw: 'v' }[template.id as string]
+  const rooted = Math.sqrt(Math.abs(truth)) !== truth && ['v0', 't', 'v'].includes(asked.symbol) && ['braking', 'accelerate', 'fall', 'throw'].includes(template.id)
   return {
     kind: 'numeric',
     id: 'notes',
@@ -178,19 +221,23 @@ export function taskFor(setup: Setup, known: Values = setup.all): NumericTask {
     title: template.title,
     story: '',
     given: [],
-    scene: { steady: 'road', braking: 'road', throw: 'kick', fall: 'height', solution: 'volume' }[template.id] as NumericTask['scene'],
-    part: { steady: 'car', braking: 'car', throw: 'football', fall: 'apple', solution: 'beaker' }[template.id],
+    scene: LOOK[template.id][0],
+    part: LOOK[template.id][1],
     target: asked.symbol,
     targetName: asked.name,
     letters: template.quantities.map((q) => q.symbol),
     aliases: {},
-    units: Object.entries(UNITS).filter(([, u]) => u.to === asked.unit).map(([label, u]) => ({ label, toSi: u.factor })),
+    units: Object.entries(UNITS).filter(([, u]) => u.kind === kindOfUnit(asked.unit)).map(([label]) => ({ label, toSi: convert(1, label, asked.unit)! })),
     known: asked.symbol === 'v0' ? { ...known, v: 0 } : known,
     samples: [sample([1.3, 0.7]), sample([0.6, 1.9])],
-    twins: rooted ? [{ value: truth ** 2, kind: 'root' as MistakeKind }] : [],
+    twins: [
+      ...(rooted ? [{ value: truth ** 2, kind: 'root' as MistakeKind }] : []),
+      // Gravity left out of m · g · h. Otherwise it looks like a slipped decimal point.
+      ...(setup.template.id === 'lift' ? [truth / known.g, truth * known.g].map((value) => ({ value, kind: 'missing' as MistakeKind })) : []),
+    ],
     squareRatio: squared && squared !== asked.symbol ? all[squared] : undefined,
     signHint: 'Go through your line and ask for each number: does it point forward or back, does it add or take away?',
-    solution: [template.formulas[asked.symbol], `$${asked.symbol.replace('0', '_0')} = ${Number(all[asked.symbol].toPrecision(3))}${latexUnit(asked.unit)}$`].filter(Boolean),
+    solution: [template.formulas[asked.symbol], `$${asked.symbol.replace('0', '_0').replace('ρ', '\\rho')} = ${Number(all[asked.symbol].toPrecision(3))}${latexUnit(asked.unit)}$`].filter(Boolean),
   }
 }
 
@@ -198,6 +245,8 @@ export interface Checked {
   setup: Setup
   task: NumericTask
   check: Check
+  /** The number to act out, in the unit of the setup. */
+  played: number
   /** Something about the unit the student should know. */
   unitNote: string | null
 }
@@ -205,31 +254,35 @@ export interface Checked {
 /** Checks the calculation. Null when none of it can be read. */
 export function checkWorking(problem: Problem, working: Working): Checked | null {
   // 10 or 9.8 for gravity and both signs for braking are all fine, as long as the rest fits.
-  const setups = [undefined, 10, 9.8]
-    .map((g) => setUp(g ? { ...problem, given: [...problem.given, { symbol: 'g', value: g, unit: 'm/s²' }] } : problem))
-    .filter((s) => s !== null)
-  const versions = setups.flatMap((setup) => [setup.all, ...(setup.all.a ? [{ ...setup.all, a: -setup.all.a }] : [])].map((known) => ({ setup, task: taskFor(setup, known) })))
+  // The same goes for km and h instead of m and s.
+  const versions = [undefined, 10, 9.8].flatMap((g) => {
+    const p = g ? { ...problem, given: [...problem.given, { symbol: 'g', value: g, unit: 'm/s²' }] } : problem
+    const setup = setUp(p)
+    const usesOther = setup?.template.quantities.some((q) => q.alt)
+    return [setUp(p), usesOther ? setUp(p, true) : null].flatMap((own) => (own && setup ? [{ setup, own }] : []))
+  }).flatMap(({ setup, own }) => [own.all, ...(own.template.id === 'braking' ? [{ ...own.all, a: -own.all.a }] : [])].map((known) => ({ setup, own, task: taskFor(own, known) })))
 
   let best: (Checked & { score: number }) | null = null
-  for (const { setup, task } of versions) {
-    const base = setup.asked.unit
+  for (const { setup, own, task } of versions) {
+    const base = own.asked.unit
+    const substitution = substitutionIn(working, task.target, base)
     const fits = task.units.some((u) => u.label === working.unit)
     let { result } = working
     let unit = fits ? working.unit : base
     const size = task.target === 'a' && task.known.a < 0
     if (!result) {
-      const value = working.substitution ? chain(working.substitution, task.target, task.known)?.at(-1) : solveFor(working.formulas.at(-1) ?? '', task.target, task.known)
+      const value = substitution ? chain(substitution, task.target, task.known)?.at(-1) : solveFor(working.formulas.at(-1) ?? '', task.target, task.known)
       if (value === undefined || value === null) continue
       result = value.toFixed(9)
       unit = base
     }
-    const answers = (working.formulas.length ? working.formulas : ['']).map((formula): Answer => ({ formula, substitution: working.substitution, result, unit }))
+    const answers = (working.formulas.length ? working.formulas : ['']).map((formula): Answer => ({ formula, substitution, result, unit }))
     const checks = answers.map((a) => check(task, a))
     const found = checks.find((c) => c.steps.formula === 'wrong') ?? checks.at(-1)!
     if (found.played === null) continue
     const score = (found.firstWrong ? 0 : 4) + (found.steps.formula === 'ok' ? 2 : 0) + (size ? 0 : 0.5)
     const unitNote = !working.result || fits ? null : working.unit ? `The unit ${working.unit} does not fit here. I played your number as ${base}.` : `There is no unit behind your result. I played it as ${base}.`
-    if (!best || score > best.score) best = { setup, task, check: found, unitNote, score }
+    if (!best || score > best.score) best = { setup, task, check: found, played: convert(found.played, base, setup.asked.unit) ?? found.played, unitNote, score }
   }
   return best
 }

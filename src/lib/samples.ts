@@ -1,4 +1,5 @@
 import type { Reading } from './reading'
+import { tasks, termsOf } from './tasks'
 
 const sure = (text: string) => ({ text, sure: true })
 const numeric = (formula: string, substitution: string, result: string, unit: string): Reading => ({
@@ -7,16 +8,12 @@ const numeric = (formula: string, substitution: string, result: string, unit: st
 
 /** Example sheets with a typical mistake and a stored reading. They work without an API key. */
 export const samples: Record<string, Reading> = {
+  // The most common mistake: writing the formulas down and forgetting the numbers.
+  ...Object.fromEntries(tasks.flatMap((t) => (t.kind === 'reaction' ? [[t.id, { coefficients: termsOf(t).map(() => sure('1')) }]] : []))),
   distance: numeric('s = v0²/(2a)', '20²/(2·(−5))', '−40', 'm'),
   acceleration: numeric('a = v0²/(2s)', '20²/(2·40)', '5', 'm/s²'),
   kick: numeric('v = √(g·d)', '√(10·40)', '72', 'm/s'),
   height: numeric('h = v0·t + ½·g·t²', '15·2 + ½·10·2²', '50', 'm'),
-  water: { coefficients: ['1', '1', '1'].map(sure) },
-  methane: { coefficients: ['1', '1', '1', '1'].map(sure) },
-  ammonia: { coefficients: ['1', '1', '1'].map(sure) },
-  salt: { coefficients: ['1', '1', '1'].map(sure) },
-  magnesium: { coefficients: ['1', '1', '1'].map(sure) },
-  rust: { coefficients: ['2', '1', '1'].map(sure) },
   volume: numeric('V = n/c', '0.5/2', '2.5', 'L'),
   acid: numeric('V = c/n', '0.5/0.1', '5', 'L'),
   carbon: { coefficients: ['6', '12', '6'].map(sure) },

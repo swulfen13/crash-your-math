@@ -33,7 +33,7 @@ describe('reading a problem without AI', () => {
     expect(readNotes('Balance: 2 Na + Cl2 -> 2 NaCl')?.type).toBe('counts')
   })
 
-  it.each(['', 'What is the capital of France?', 'Balance: K + H2O -> KOH + H2'])('does not guess at %j', (text) => {
+  it.each(['', 'What is the capital of France?'])('does not guess at %j', (text) => {
     expect(readNotes(text)).toBeNull()
   })
 
@@ -62,7 +62,7 @@ describe('relations', () => {
   })
 
   it('every template gives the same situation from every set of values', () => {
-    const start = { steady: { v: 5, t: 4 }, braking: { v0: 20, a: 5 }, fall: { h: 20, g: 9.81 }, throw: { v: 20, w: 30, g: 9.81 }, solution: { n: 0.5, c: 2 } }
+    const start = { steady: { v: 5, t: 4 }, braking: { v0: 20, a: 5 }, fall: { h: 20, g: 9.81 }, throw: { v: 20, w: 30, g: 9.81 }, solution: { n: 0.5, c: 2 }, accelerate: { a: 2, t: 5 }, force: { m: 5, a: 2 }, spring: { F: 10, k: 200 }, lift: { m: 5, h: 2, g: 9.81 }, ohm: { U: 12, R: 20 }, power: { U: 230, I: 2 }, density: { ρ: 7.9, V: 20 }, molar: { n: 2, M: 18 } }
     for (const t of templates) {
       const all = t.solve(start[t.id])!
       for (const a of t.quantities) for (const b of t.quantities) {

@@ -7,9 +7,12 @@ import { check } from './lib/check'
 import { toAnswer } from './lib/reading'
 import { tasks } from './lib/tasks'
 
+const { device } = vi.hoisted(() => ({ device: vi.fn() }))
+vi.mock('./lib/ocr', async (original) => ({ ...(await original<typeof import('./lib/ocr')>()), readOnDevice: device }))
 vi.mock('./lib/image', () => ({ resizeImage: async () => ({ base64: 'abcd', mimeType: 'image/jpeg', previewUrl: 'data:image/jpeg;base64,abcd' }) }))
 
 // Reduced motion shows the end of the run at once.
+beforeEach(() => void device.mockReset().mockResolvedValue(null))
 beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true })))
 afterEach(() => vi.unstubAllGlobals())
 
@@ -163,4 +166,40 @@ it('notes: the same photo costs one request, not two', async () => {
     expect(screen.getByLabelText('Notes')).toHaveValue('Mg + O2 -> MgO')
   }
   expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('notes: a printed problem is read on the device, the AI only on request', async () => {
+  const user = userEvent.setup()
+  localStorage.clear()
+  const fetch = vi.fn(async () => new Response(JSON.stringify({ text: 'Mg + O2 -> MgO', unsure: [], kind: 'other', asked: 'none' })))
+  vi.stubGlobal('fetch', fetch)
+  device.mockResolvedValue({ text: 'A car drives at 20 m/s and brakes with 5 m/s². How far does it roll?', confidence: 91 })
+  render(<App />)
+  await user.click(button('My notes'))
+  await user.click(button('Photo'))
+  await user.upload(screen.getByLabelText('Choose a photo'), new File(['x'], 'book.jpg', { type: 'image/jpeg' }))
+  expect(await screen.findByText(/Read on your device, without AI/)).toBeVisible()
+  await user.click(button('Visualize'))
+  expect(screen.getByText('What depends on what?')).toBeVisible()
+  expect(fetch).not.toHaveBeenCalled()
+  await user.click(button('Not right? Let the AI read it'))
+  expect(await screen.findByText('One oxygen atom left alone.')).toBeVisible()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('notes: builds a problem from the library', async () => {
+  const user = userEvent.setup()
+  localStorage.clear()
+  render(<App />)
+  await user.click(button('My notes'))
+  await user.click(button('Library'))
+  await user.selectOptions(screen.getByLabelText('Kind'), 'Current in a circuit')
+  expect(button('Visualize')).toBeDisabled()
+  await user.type(screen.getByLabelText(/^voltage/), '12')
+  await user.type(screen.getByLabelText(/^resistance/), '20')
+  await user.click(button('Visualize'))
+  expect(screen.getByLabelText('Notes')).toHaveValue('Current in a circuit\nU = 12 V\nR = 20 Ω\nI = ?\n\n')
+  await user.type(screen.getByLabelText('Notes'), 'I = R/U = 20/12 = 1.67 A')
+  await user.click(button('Visualize'))
+  expect(screen.getByText('That is too much current for the lamp.')).toBeVisible()
 })

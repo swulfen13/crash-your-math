@@ -19,9 +19,12 @@ export const cations: Ion[] = [
   ion('Na', 1, 'sodium', 'natrium'),
   ion('K', 1, 'potassium', 'kalium'),
   ion('Ag', 1, 'silver', 'silber'),
+  ion('NH4', 1, 'ammonium', 'ammonium', 'N', true),
   ion('Mg', 2, 'magnesium', 'magnesium'),
   ion('Ca', 2, 'calcium', 'calcium'),
+  ion('Ba', 2, 'barium', 'barium'),
   ion('Zn', 2, 'zinc', 'zink'),
+  ion('Pb', 2, 'lead', 'blei'),
   ion('Cu', 2, 'copper', 'kupfer'),
   ion('Fe', 2, 'iron', 'eisen'),
   ion('Fe', 3, 'iron', 'eisen'),
@@ -30,11 +33,16 @@ export const cations: Ion[] = [
 export const anions: Ion[] = [
   ion('F', -1, 'fluoride', 'fluorid'),
   ion('Cl', -1, 'chloride', 'chlorid'),
+  ion('Br', -1, 'bromide', 'bromid'),
+  ion('I', -1, 'iodide', 'iodid'),
+  ion('OH', -1, 'hydroxide', 'hydroxid', 'O', true),
+  ion('HCO3', -1, 'hydrogen carbonate', 'hydrogencarbonat', 'C', true),
   ion('NO3', -1, 'nitrate', 'nitrat', 'N', true),
   ion('O', -2, 'oxide', 'oxid'),
   ion('S', -2, 'sulfide', 'sulfid'),
   ion('SO4', -2, 'sulfate', 'sulfat', 'S', true),
   ion('CO3', -2, 'carbonate', 'carbonat', 'C', true),
+  ion('PO4', -3, 'phosphate', 'phosphat', 'P', true),
 ]
 
 /** Metals from the one that gives electrons most easily to the one that holds them best. */

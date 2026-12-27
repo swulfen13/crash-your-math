@@ -1,5 +1,6 @@
 import type { NumericTask } from '../lib/tasks'
 import { balls } from './balls'
+import { loads } from './loads'
 import { vehicles } from './vehicles'
 import { halfWidth, vessels, type Vessel } from './vessels'
 
@@ -14,6 +15,10 @@ export function partsFor(scene: NumericTask['scene']): { label: string; ids: str
       return from('Ball', balls)
     case 'volume':
       return from('Glass', vessels)
+    case 'load':
+      return from('Object', loads)
+    case 'lamp':
+      return { label: 'Lamp', ids: [], nameOf: (id) => id }
   }
 }
 
@@ -28,6 +33,10 @@ export function VehicleArt({ id, nose, ground, length }: { id: string; nose: num
 
 export function BallArt({ id, x, y, radius = 9 }: { id: string; x: number; y: number; radius?: number }) {
   return <g data-part={id} transform={`translate(${x} ${y}) scale(${radius / 10})`} {...LINE}>{balls[id].art}</g>
+}
+
+export function LoadArt({ id, x, y, scale }: { id: string; x: number; y: number; scale: number }) {
+  return <g data-part={id} transform={`translate(${x} ${y}) scale(${scale})`} {...LINE}>{loads[id].art}</g>
 }
 
 /** Outline of the liquid up to a height between 0 and 1. */
@@ -45,6 +54,7 @@ export function PartIcon({ scene, id }: { scene: NumericTask['scene']; id: strin
     <svg viewBox="0 0 48 32" width="48" height="32" aria-hidden>
       {scene === 'road' && <VehicleArt id={id} nose={24 + vehicles[id].width * 0.2} ground={27} length={36} />}
       {(scene === 'kick' || scene === 'height') && <BallArt id={id} x={24} y={16} radius={11} />}
+      {scene === 'load' && <LoadArt id={id} x={24} y={29} scale={0.52} />}
       {scene === 'volume' && <path d={glassPath(vessels[id], 120, 145, 125)} transform="scale(.2)" fill="none" stroke="var(--color-ink)" strokeWidth="11" />}
     </svg>
   )

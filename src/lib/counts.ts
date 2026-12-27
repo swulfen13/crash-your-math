@@ -24,7 +24,7 @@ const reducible = (counts: number[]) => [2, 3, 5, 7, 11].some((d) => counts.ever
 const SMALLER = 'Can you do it with smaller numbers?'
 
 export function countFeedback(task: CountTask, run: ReactionRun | ChargeRun, counts: number[]): Feedback {
-  if (run.kind === 'reaction') return reactionFeedback(run, counts)
+  if (run.kind === 'reaction') return reactionFeedback(run, counts, task.kind === 'reaction' && task.balanced !== null)
   if (run.kind === 'atom' && task.kind === 'atom') {
     const wanted = atomKind(task.protons)
     const charge = run.protons - run.electrons

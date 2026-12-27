@@ -22,7 +22,7 @@ function tokenize(text: string): Token[] | null {
     .replace(/[÷:]/g, '/')
     .replace(/(\d),(\d)/g, '$1.$2')
   const tokens: Token[] = []
-  const re = /\s*(?:(\d+(?:\.\d+)?|\.\d+)|(v_?0|[a-zA-Z])|([-+*/^()√σκτ]))/y
+  const re = /\s*(?:(\d+(?:\.\d+)?|\.\d+)|(v_?0|[a-zA-Zρ])|([-+*/^()√σκτ]))/y
   while (re.lastIndex < src.trimEnd().length) {
     const m = re.exec(src)
     if (!m) return null

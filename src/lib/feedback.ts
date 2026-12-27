@@ -32,6 +32,10 @@ const TITLES: Record<NumericOutcome, string> = {
   stops_in_air: 'It stopped in mid-air.',
   into_ground: 'It went right into the ground.',
   falls_up: 'It fell upwards.',
+  too_small: 'That is too little.',
+  just_right: 'Exactly right.',
+  too_big: 'That is too much.',
+  upside_down: 'It goes the wrong way.',
   less_than_nothing: 'There is nothing to pour.',
 }
 
@@ -42,6 +46,7 @@ const HINTS: Record<MistakeKind, [string, string]> = {
   square: ['Which quantity has to be squared?', 'One quantity counts twice in this formula. Say the formula out loud and compare.'],
   root: ['Is your number already the one you are looking for, or still its square?', 'Look at the left side of your formula. If there is a square on it, one more step is missing.'],
   unit: ['Do all your numbers use the same units?', 'Write the unit behind every number, then check whether the unit you chose for the result fits.'],
+  missing: ['Does every quantity from the formula show up in your numbers?', 'Say in words what the result depends on. Something that acts on everything on Earth is easy to forget.'],
   decimal: ['Where does the decimal point belong?', 'Estimate first without a calculator. Is your result a sensible size?'],
   formula: ['Does your formula really connect these quantities?', 'Calculate with the units alone. Does the right unit come out?'],
   substitution: ['Does each number stand where its letter was?', 'Go through your formula letter by letter and look up each number in the problem.'],
@@ -61,8 +66,11 @@ export interface Feedback {
   hints: string[]
 }
 
-export function feedback(task: NumericTask, check: Check, outcome: NumericOutcome): Feedback {
-  const title = TITLES[outcome]
+/** What the scene shows, when the general title would not fit it. */
+export type Titles = Partial<Record<NumericOutcome, string>>
+
+export function feedback(task: NumericTask, check: Check, outcome: NumericOutcome, titles: Titles = {}): Feedback {
+  const title = titles[outcome] ?? TITLES[outcome]
   if (!check.firstWrong) {
     const unread = check.steps.formula === 'unclear' || check.steps.substitution === 'unclear'
     return { title, note: unread ? 'Your result works. I could not read all of your working.' : 'Your numbers work.', hints: [] }
@@ -82,7 +90,7 @@ function listAtoms(atoms: Record<string, number>): string {
     .join(' and ')
 }
 
-export function reactionFeedback(run: ReactionRun, coefficients: number[]): Feedback {
+export function reactionFeedback(run: ReactionRun, coefficients: number[], possible = true): Feedback {
   if (run.outcome === 'balanced') {
     const shared = [2, 3, 5, 7, 11].some((d) => coefficients.every((c) => c % d === 0))
     return { title: 'Every atom found its place.', note: shared ? 'Balanced. Can you do it with smaller numbers?' : 'Your equation is balanced.', hints: [] }
@@ -93,7 +101,7 @@ export function reactionFeedback(run: ReactionRun, coefficients: number[]): Feed
   const element = elements[Object.keys({ ...run.leftOver, ...run.missing })[0]].name
   return {
     title: `${text[0].toUpperCase()}${text.slice(1)}.`,
-    note: null,
+    note: possible ? null : 'I found no numbers that balance this equation. Check the formulas first.',
     hints: [
       'How many atoms of each kind are on the left, and how many on the right?',
       `Start with ${element}. Count it on both sides.`,

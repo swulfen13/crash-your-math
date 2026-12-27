@@ -1,6 +1,9 @@
 import { near } from './check'
-import type { Setup, Values } from './problems'
+import type { Titles } from './feedback'
+import type { Setup, TemplateId, Values } from './problems'
 import type { KickRun, RoadRun, VolumeRun } from './simulate'
+
+const SCALE: Titles = { too_small: 'Too light. The scale tips over.', just_right: 'The scale is level.', too_big: 'Too heavy. The scale tips over.', upside_down: 'Nothing weighs less than nothing.' }
 
 export interface FallRun {
   kind: 'fall'
@@ -12,7 +15,33 @@ export interface FallRun {
   ghost?: (t: number) => number
   quiet?: boolean
 }
-export type ProblemRun = RoadRun | KickRun | VolumeRun | FallRun
+/** Shows one amount next to the right amount. */
+export interface GaugeRun {
+  kind: 'gauge'
+  art: 'balance' | 'spring' | 'lift' | 'lamp'
+  outcome: 'too_small' | 'just_right' | 'too_big' | 'upside_down'
+  duration: number
+  /** 1 is the right amount. */
+  ratio: number
+  markLabel?: string
+  quiet?: boolean
+}
+export type ProblemRun = RoadRun | KickRun | VolumeRun | FallRun | GaugeRun
+
+const GAUGES: Partial<Record<TemplateId, { art: GaugeRun['art']; titles: Titles }>> = {
+  spring: { art: 'spring', titles: { too_small: 'It does not stretch to the mark.', just_right: 'It stretches right to the mark.', too_big: 'It stretches past the mark.', upside_down: 'It pulls upwards.' } },
+  lift: { art: 'lift', titles: { too_small: 'It does not reach the shelf.', just_right: 'It is level with the shelf.', too_big: 'It shoots up past the shelf.', upside_down: 'It goes down instead of up.' } },
+  ohm: { art: 'lamp', titles: { too_small: 'The lamp stays dim.', just_right: 'The lamp glows just right.', too_big: 'That is too much current for the lamp.', upside_down: 'The current runs backwards.' } },
+  power: { art: 'lamp', titles: { too_small: 'The lamp stays dim.', just_right: 'The lamp glows just right.', too_big: 'That is too much power for the lamp.', upside_down: 'The current runs backwards.' } },
+  density: { art: 'balance', titles: SCALE },
+  molar: { art: 'balance', titles: SCALE },
+}
+const MOVING: Titles = { stops_at_line: 'It is right at the line.', stops_short: 'It does not get to the line in time.', stops_past: 'It is already past the line.', never_moves: 'It does not move at all.' }
+
+export const titlesFor = (id: TemplateId): Titles => GAUGES[id]?.titles ?? (id === 'steady' || id === 'accelerate' || id === 'force' ? MOVING : {})
+
+/** How long a pushed car is watched, in seconds. */
+const PUSH = 4
 
 /** One size per kind of problem that shows on screen: road, height of fall, width of throw or volume. */
 export function reach(setup: Setup, x: number): number {
@@ -41,14 +70,58 @@ export function reach(setup: Setup, x: number): number {
       return x / k.c
     case 'solution.c':
       return k.n / x
+    case 'accelerate.v':
+      return (x * k.t) / 2
+    case 'accelerate.a':
+      return (x * k.t ** 2) / 2
+    case 'accelerate.t':
+      return (k.a * square) / 2
+    case 'force.a':
+      return (x * PUSH ** 2) / 2
+    case 'force.F':
+      return ((x / k.m) * PUSH ** 2) / 2
+    case 'force.m':
+      return ((k.F / x) * PUSH ** 2) / 2
+    // The current through the lamp, and the size that shows on a spring or shelf.
+    case 'ohm.R':
+    case 'spring.k':
+    case 'lift.m':
+      return k[setup.asked.symbol] / x
     default:
-      return x
+      return setup.template.id in GAUGES ? x / k[setup.asked.symbol] : x
   }
 }
 
 const part = (t: number, duration: number) => Math.min(Math.max(t / duration, 0), 1)
-const target = { steady: 's', braking: 's', fall: 'h', throw: 'd', solution: 'V' } as const
-const sizeOf = (setup: Setup, k: Values) => k[target[setup.template.id]]
+/** The size of a complete situation, compared with `reach`. */
+function sizeOf(setup: Setup, k: Values): number {
+  const was = setup.all
+  switch (setup.template.id) {
+    case 'steady':
+    case 'accelerate':
+    case 'braking':
+      return k.s
+    case 'force':
+      return (k.a * PUSH ** 2) / 2
+    case 'fall':
+      return k.h
+    case 'throw':
+      return k.d
+    case 'solution':
+      return k.V
+    case 'ohm':
+      return k.I / was.I
+    case 'power':
+      return k.P / was.P
+    case 'spring':
+      return k.s / was.s
+    case 'lift':
+      return k.h / was.h
+    case 'density':
+    case 'molar':
+      return k.m / was.m
+  }
+}
 
 /** Acts out the student's number together with the given values, however strange the result looks. */
 export function playAnswer(setup: Setup, x: number): ProblemRun {
@@ -59,14 +132,20 @@ export function playAnswer(setup: Setup, x: number): ProblemRun {
   const ok = near(size, goal, 0.045)
   switch (setup.template.id) {
     case 'steady':
+    case 'accelerate':
+    case 'force':
     case 'braking': {
-      const base = { kind: 'road', line: goal, showLine: false } as const
+      const base = { kind: 'road', line: goal, showLine: false, lineLabel: setup.template.id === 'braking' ? undefined : 'line' } as const
       if (size === 0) return { ...base, outcome: 'never_moves', duration: 1, x: () => 0, speed: () => 0 }
       if (!Number.isFinite(size)) return { ...base, outcome: 'never_stops', duration: (goal * 3) / k.v0, x: (t) => k.v0 * t, speed: () => k.v0 }
       const outcome = size < 0 ? 'runs_backwards' : ok ? 'stops_at_line' : size < goal ? 'stops_short' : 'stops_past'
       if (setup.template.id === 'steady') {
         const duration = asked === 't' ? Math.abs(x) : k.t
         return { ...base, outcome, duration, x: (t) => size * part(t, duration), speed: () => Math.abs(size) / duration }
+      }
+      if (setup.template.id !== 'braking') {
+        const duration = setup.template.id === 'force' ? PUSH : asked === 't' ? Math.abs(x) : k.t
+        return { ...base, outcome, duration, x: (t) => size * part(t, duration) ** 2, speed: (t) => (2 * Math.abs(size) * part(t, duration)) / duration }
       }
       const v0 = asked === 'v0' ? Math.abs(x) : k.v0
       const duration = (2 * Math.abs(size)) / v0
@@ -94,6 +173,14 @@ export function playAnswer(setup: Setup, x: number): ProblemRun {
         volume: size,
         needed: goal,
         capacity: goal * 1.6,
+      }
+    default:
+      return {
+        kind: 'gauge',
+        art: GAUGES[setup.template.id]!.art,
+        outcome: size <= 0 ? 'upside_down' : ok ? 'just_right' : size < 1 ? 'too_small' : 'too_big',
+        duration: 3.5,
+        ratio: Number.isFinite(size) ? size : 1e6,
       }
   }
 }
@@ -123,19 +210,23 @@ export function playChange(setup: Setup, k: Values): ProblemRun {
   const label = changed ? 'as given' : ' '
   switch (setup.template.id) {
     case 'steady':
+    case 'accelerate':
+    case 'force':
     case 'braking': {
+      const id = setup.template.id
+      const time = (v: Values) => (id === 'force' ? PUSH : v.t)
       const shape = (v: Values) => (t: number) => {
-        const p = part(t, v.t)
-        return v.s * (setup.template.id === 'steady' ? p : 1 - (1 - p) ** 2)
+        const p = part(t, time(v))
+        return sizeOf(setup, v) * (id === 'steady' ? p : id === 'braking' ? 1 - (1 - p) ** 2 : p ** 2)
       }
       return {
         kind: 'road',
         quiet: true,
         outcome: 'stops_at_line',
-        line: was.s,
+        line: sizeOf(setup, was),
         lineLabel: label,
         showLine: false,
-        duration: Math.max(k.t, was.t),
+        duration: Math.max(time(k), time(was)),
         x: shape(k),
         ghost: changed ? shape(was) : undefined,
         speed: () => 0,
@@ -159,5 +250,7 @@ export function playChange(setup: Setup, k: Values): ProblemRun {
         capacity: Math.max(k.V, was.V) * 1.25,
         dots: Math.min(Math.max(Math.round((24 * k.n) / was.n), 4), 72),
       }
+    default:
+      return { kind: 'gauge', art: GAUGES[setup.template.id]!.art, quiet: true, outcome: 'just_right', duration: 3, ratio: sizeOf(setup, k), markLabel: label }
   }
 }

@@ -10,6 +10,7 @@ interface Props {
 
 /** Swaps the look only. The numbers and the run stay the same. */
 export function PartPicker({ scene, library, value, onChange }: Props) {
+  if (library.ids.length < 2) return null
   return (
     <div role="group" aria-label={library.label} className="mt-1 flex flex-wrap gap-1.5">
       {library.ids.map((id) => (

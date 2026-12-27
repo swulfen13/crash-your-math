@@ -21,9 +21,9 @@ export function fileToBase64(file: Blob): Promise<string> {
 }
 
 /** Downscale a photo in the browser so uploads stay far below Vercel's 4.5 MB body limit. */
-export async function resizeImage(file: Blob): Promise<{ base64: string; mimeType: 'image/jpeg'; previewUrl: string }> {
+export async function resizeImage(file: Blob, max = MAX_EDGE): Promise<{ base64: string; mimeType: 'image/jpeg'; previewUrl: string }> {
   const bitmap = await createImageBitmap(file)
-  const { w, h } = fitWithin(bitmap.width, bitmap.height)
+  const { w, h } = fitWithin(bitmap.width, bitmap.height, max)
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h

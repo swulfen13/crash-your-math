@@ -107,10 +107,10 @@ export function InputPicker({ task, mode, onMode, onRead }: Props) {
   )
 }
 
-export function Privacy() {
+export function Privacy({ deviceFirst = false }: { deviceFirst?: boolean }) {
   return (
     <p className="mt-3 text-soft">
-      Google Gemini reads the picture. This app does not store it, but Google may use it to improve its products. Leave your name off the sheet. Each new picture uses one AI request. The same picture again uses none.
+      {deviceFirst ? 'If the AI has to help, Google Gemini reads the picture.' : 'Google Gemini reads the picture.'} This app does not store it, but Google may use it to improve its products. Leave your name off the sheet. {deviceFirst ? 'That uses one AI request.' : 'Each new picture uses one AI request.'} The same picture again uses none.
     </p>
   )
 }

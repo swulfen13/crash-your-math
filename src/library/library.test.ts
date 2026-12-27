@@ -51,7 +51,7 @@ describe('library', () => {
   it('every reaction can be balanced as in its solution, and its example is not balanced', () => {
     for (const t of tasks) {
       if (t.kind !== 'reaction') continue
-      expect(react(t, t.balanced).outcome, t.id).toBe('balanced')
+      expect(react(t, t.balanced!).outcome, t.id).toBe('balanced')
       const sample = samples[t.id]
       if (!('coefficients' in sample)) throw new Error(t.id)
       expect(react(t, sample.coefficients.map((c) => Number(c.text))).outcome, t.id).not.toBe('balanced')

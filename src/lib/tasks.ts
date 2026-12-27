@@ -1,10 +1,12 @@
 // The server function reads this file too, so imports need the .js ending.
 import { atomKind, MAX_PROTONS } from '../library/atoms.js'
 import { chargeMark, findIon, ionLabel, type Ion } from '../library/ions.js'
-import { molecules, type Molecule } from '../library/molecules.js'
+import { atomsIn, moleculeOf, type Molecule } from '../library/molecules.js'
+import { reactions } from '../library/reactions.js'
+import { balance } from './balance.js'
 
 export type Env = Record<string, number>
-export type MistakeKind = 'sign' | 'factor_two' | 'square' | 'root' | 'unit' | 'decimal' | 'formula' | 'substitution' | 'arithmetic'
+export type MistakeKind = 'missing' | 'sign' | 'factor_two' | 'square' | 'root' | 'unit' | 'decimal' | 'formula' | 'substitution' | 'arithmetic'
 
 export interface Unit {
   label: string
@@ -24,7 +26,7 @@ interface TaskBase {
 
 export interface NumericTask extends TaskBase {
   kind: 'numeric'
-  scene: 'road' | 'kick' | 'height' | 'volume'
+  scene: 'road' | 'kick' | 'height' | 'volume' | 'load' | 'lamp'
   /** Default part from the library. */
   part: string
   target: string
@@ -50,8 +52,8 @@ export interface ReactionTask extends TaskBase {
   kind: 'reaction'
   reactants: Molecule[]
   products: Molecule[]
-  /** Smallest numbers that balance it. Never shown before the student asks. */
-  balanced: number[]
+  /** Smallest numbers that balance it, if there are any. Never shown before the student asks. */
+  balanced: number[] | null
 }
 
 /** Build one atom or ion from its particles. */
@@ -80,7 +82,7 @@ export interface MetalTask extends TaskBase {
 export type CountTask = ReactionTask | AtomTask | SaltTask | MetalTask
 export type Task = NumericTask | CountTask
 
-export const MAX_COEFFICIENT = 12
+export const MAX_COEFFICIENT = 20
 /** One number the student fills in. */
 export interface Term {
   label: string
@@ -118,13 +120,33 @@ const kick = (g: number, v: number): Env => ({ g, v, d: v ** 2 / g })
 const rise = (v0: number, g: number, t: number): Env => ({ v0, g, t, h: v0 * t + (g * t ** 2) / 2 })
 const dissolve = (n: number, c: number): Env => ({ n, c, V: n / c })
 
-const { H2, O2, N2, Cl2, H2O, CO2, CH4, NH3, Na, Mg, Fe, NaCl, MgO, Fe2O3 } = molecules
+const TERM = /^(\d{0,3})\s*((?:[A-Z][a-z]?\d*|\(|\)\d*)+)\s*(?:\((?:s|l|g|aq)\))?$/
+const plainFormula = (text: string) => text.replace(/[₀-₉]/g, (d) => String('₀₁₂₃₄₅₆₇₈₉'.indexOf(d))).replace(/→|⟶|⇌|=>|-->/g, '->').replace(/↑|↓/g, '')
 
-function reaction(id: string, title: string, story: string, reactants: Molecule[], products: Molecule[], balanced: number[]): ReactionTask {
-  const term = (m: Molecule, i: number) => `${balanced[i]}\\,\\mathrm{${m.formula.replace(/(\d+)/g, '_$1')}}`
-  const left = reactants.map(term).join(' + ')
-  const right = products.map((m, i) => term(m, reactants.length + i)).join(' + ')
-  return { kind: 'reaction', id, topic: 'Reactions', title, story, given: [], solution: [`$${left} \\rightarrow ${right}$`], reactants, products, balanced }
+/** Reads one line such as "2 H2 + O2 -> 2 H2O", with any formula of known elements. */
+export function parseEquation(line: string): { reactants: Molecule[]; products: Molecule[]; counts: number[] } | null {
+  const sides = plainFormula(line).replace(/^[^:]*:/, '').split('->')
+  if (sides.length !== 2) return null
+  const read = sides.map((side) =>
+    side.split('+').map((term) => {
+      const m = TERM.exec(term.trim())
+      const molecule = m && moleculeOf(m[2])
+      return molecule ? { molecule, count: m[1] === '' ? 1 : Number(m[1]) } : null
+    }),
+  )
+  const [left, right] = read.map((side) => side.filter((x) => x !== null))
+  if (left.length !== read[0].length || right.length !== read[1].length) return null
+  return { reactants: left.map((x) => x.molecule), products: right.map((x) => x.molecule), counts: [...left, ...right].map((x) => x.count) }
+}
+
+export function reactionOf(reactants: Molecule[], products: Molecule[], id = 'equation', title = 'Your equation', story = ''): ReactionTask {
+  const count = (list: Molecule[]) => list.map((m) => atomsIn(m.formula)!)
+  const balanced = balance(count(reactants), count(products))
+  const term = (m: Molecule, i: number) => `${balanced![i] === 1 ? '' : `${balanced![i]}\\,`}\\mathrm{${m.formula.replace(/(\d+)/g, '_{$1}')}}`
+  const solution = balanced
+    ? [`$${reactants.map(term).join(' + ')} \\rightarrow ${products.map((m, i) => term(m, reactants.length + i)).join(' + ')}$`]
+    : ['No single set of numbers balances this equation. Check that all formulas are right and that nothing is missing.']
+  return { kind: 'reaction', id, topic: 'Reactions', title, story, given: [], solution, reactants, products, balanced }
 }
 
 const texIon = (i: Ion) => `\\mathrm{${i.formula.replace(/(\d+)/g, '_$1')}}^{${Math.abs(i.charge) === 1 ? '' : Math.abs(i.charge)}${i.charge > 0 ? '+' : '-'}}`
@@ -271,12 +293,10 @@ export const tasks: Task[] = [
     twins: [{ value: 50, kind: 'sign' }, { value: 20, kind: 'square' }, { value: -10, kind: 'factor_two' }],
     signHint: 'Gravity pulls the ball down. Should its part of the formula add height or take height away?',
   },
-  reaction('water', 'Make water', 'Hydrogen burns with oxygen and becomes water. Balance the equation. No atom may get lost.', [H2, O2], [H2O], [2, 1, 2]),
-  reaction('methane', 'Burn natural gas', 'Methane burns with oxygen and becomes carbon dioxide and water. Balance the equation.', [CH4, O2], [CO2, H2O], [1, 2, 1, 2]),
-  reaction('ammonia', 'Make ammonia', 'Nitrogen and hydrogen become ammonia, the start of most fertilizer. Balance the equation.', [N2, H2], [NH3], [1, 3, 2]),
-  reaction('salt', 'Make table salt', 'Sodium reacts with chlorine and becomes table salt. Balance the equation. Real salt is a crystal; the picture shows its smallest unit.', [Na, Cl2], [NaCl], [2, 1, 2]),
-  reaction('magnesium', 'Burn magnesium', 'Magnesium burns with a bright white flame and becomes magnesium oxide. Balance the equation. The picture shows its smallest unit.', [Mg, O2], [MgO], [2, 1, 2]),
-  reaction('rust', 'Let iron rust', 'Iron and oxygen become iron oxide, the main part of rust. Balance the equation. The picture shows its smallest unit.', [Fe, O2], [Fe2O3], [4, 3, 2]),
+  ...reactions.map((r) => {
+    const { reactants, products } = parseEquation(r.equation)!
+    return reactionOf(reactants, products, r.id, r.title, `${r.story} Balance the equation. No atom may get lost.`)
+  }),
   {
     kind: 'numeric',
     scene: 'volume',

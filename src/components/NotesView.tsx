@@ -5,7 +5,8 @@ import { feedback, type Feedback } from '../lib/feedback'
 import { resizeImage } from '../lib/image'
 import { noteSamples } from '../lib/noteSamples'
 import { checkWorking, readNotes, taskFor, type Choice, type Notes } from '../lib/notes'
-import { playAnswer, playChange } from '../lib/problemRun'
+import { readOnDevice, trustworthy } from '../lib/ocr'
+import { playAnswer, playChange, titlesFor } from '../lib/problemRun'
 import { setUp, templateById, templates, vary, type Setup } from '../lib/problems'
 import type { NotesReading } from '../lib/reading'
 import type { Run } from '../lib/simulate'
@@ -13,6 +14,7 @@ import { termsOf, type Task } from '../lib/tasks'
 import { partsFor } from '../library/parts'
 import { DrawPad } from './DrawPad'
 import { Privacy } from './InputPicker'
+import { ProblemBuilder } from './ProblemBuilder'
 import { PartPicker } from './PartPicker'
 import { Relations, type Change } from './Relations'
 import { Result } from './Result'
@@ -21,6 +23,7 @@ import { Stage } from './Stage'
 const SAVED = 'crash-your-math:notes'
 const MODES = [
   { id: 'type', label: 'Write' },
+  { id: 'library', label: 'Library' },
   { id: 'draw', label: 'Draw' },
   { id: 'photo', label: 'Photo' },
 ] as const
@@ -58,8 +61,8 @@ function visualize(text: string, choice: Choice): Shown {
   if (!setup || !notes.working) return { notes, setup, own: null, unreadable: false }
   const checked = checkWorking(notes.problem, notes.working)
   if (!checked) return { notes, setup, own: null, unreadable: true }
-  const run = playAnswer(checked.setup, checked.check.played!)
-  return { notes, setup: checked.setup, own: { task: checked.task, run, feedback: feedback(checked.task, checked.check, run.outcome), note: checked.unitNote }, unreadable: false }
+  const run = playAnswer(checked.setup, checked.played)
+  return { notes, setup: checked.setup, own: { task: checked.task, run, feedback: feedback(checked.task, checked.check, run.outcome, titlesFor(checked.setup.template.id)), note: checked.unitNote }, unreadable: false }
 }
 
 function savedNotes(): string {
@@ -76,7 +79,9 @@ export function NotesView() {
   const [mode, setMode] = useState<Mode>('type')
   const [choice, setChoice] = useState<Choice>({})
   const [unsure, setUnsure] = useState<string[]>([])
-  const [busy, setBusy] = useState(false)
+  /** Set after reading on the device: the picture, in case the student wants the AI to try as well. */
+  const [device, setDevice] = useState<Blob | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [shown, setShown] = useState<Shown | null>(null)
   const [play, setPlay] = useState(0)
@@ -113,13 +118,30 @@ export function NotesView() {
     setMode('type')
     setChoice(choice)
     setUnsure(unsure)
+    setDevice(null)
     setError(null)
     if (unsure.length) setShown(null)
     else show(text, choice)
   }
 
+  /** Printed problems are read on the device. Only what that cannot read goes to the AI. */
+  async function readPhoto(image: Blob) {
+    setBusy('Reading on your device, without AI …')
+    setError(null)
+    const large = await resizeImage(image, 2200).catch(() => null)
+    const reading = large && (await readOnDevice(large.previewUrl))
+    if (!reading || !trustworthy(reading)) return read(image)
+    setBusy(null)
+    setText(reading.text)
+    setMode('type')
+    setChoice({})
+    setUnsure([])
+    setShown(null)
+    setDevice(image)
+  }
+
   async function read(image: Blob) {
-    setBusy(true)
+    setBusy('Reading your notes with AI …')
     setError(null)
     try {
       const picture = await resizeImage(image).catch(() => null)
@@ -135,7 +157,7 @@ export function NotesView() {
     } catch (e) {
       setError(friendlyMessage(e))
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
@@ -157,12 +179,12 @@ export function NotesView() {
         <h1 className="text-3xl font-bold text-balance">My notes</h1>
         <p className="mt-2 max-w-prose text-lg">Write down a problem and your calculation, the way you do on paper. No idea how to start? The problem alone is enough.</p>
 
-        <div role="group" aria-label="How do you want to take notes?" className="mt-4 grid grid-cols-3 border-2 border-ink">
+        <div role="group" aria-label="How do you want to take notes?" className="mt-4 grid grid-cols-4 border-2 border-ink">
           {MODES.map((m) => (
             <button
               key={m.id}
               type="button"
-              disabled={busy}
+              disabled={busy !== null}
               aria-pressed={m.id === mode}
               onClick={() => {
                 setMode(m.id)
@@ -183,6 +205,12 @@ export function NotesView() {
             }}
             className="mt-4"
           >
+            {device && (
+              <p className="mb-2">
+                Read on your device, without AI. Check the numbers, then press Visualize.{' '}
+                <button type="button" disabled={busy !== null} onClick={() => void read(device)} className="min-h-11 underline underline-offset-4">Not right? Let the AI read it</button>
+              </p>
+            )}
             {unsure.length > 0 && <p className="mb-2 text-margin">I am not sure I read this right: {unsure.join(' | ')}. Please check it, then press Visualize.</p>}
             <textarea
               ref={page}
@@ -204,34 +232,35 @@ export function NotesView() {
             <p className="mt-3 text-soft">Works without AI. Your notes stay in this browser.</p>
           </form>
         )}
+        {mode === 'library' && <ProblemBuilder onBuild={(built) => take(built)} />}
         {mode === 'draw' && (
           <div className="mt-4">
-            <DrawPad busy={busy} label="Visualize" onRead={read} />
+            <DrawPad busy={busy !== null} label="Visualize" onRead={read} />
             <Privacy />
           </div>
         )}
         {mode === 'photo' && (
           <div className="mt-4">
-            <p className="mb-3">Take a picture of a problem in your book, or of your own notes.</p>
+            <p className="mb-3">Take a picture of a problem in your book, or of your own notes. Printed text is read on your device. Only if that fails, the AI helps.</p>
             <label className={`inline-flex min-h-11 cursor-pointer items-center bg-ink px-5 font-bold text-paper hover:bg-black has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink ${busy ? 'opacity-50' : ''}`}>
               Choose a photo
               <input
                 type="file"
                 accept="image/*"
-                disabled={busy}
+                disabled={busy !== null}
                 className="sr-only"
                 onChange={(e) => {
                   const file = e.target.files?.[0]
                   e.target.value = ''
-                  if (file) void read(file)
+                  if (file) void readPhoto(file)
                 }}
               />
             </label>
-            <Privacy />
+            <Privacy deviceFirst />
           </div>
         )}
         <div aria-live="polite">
-          {busy && <p className="mt-3 text-lg">Reading your notes …</p>}
+          {busy && <p className="mt-3 text-lg">{busy}</p>}
           {error && <p className="mt-3 text-lg text-margin">{error}</p>}
         </div>
 
@@ -239,13 +268,13 @@ export function NotesView() {
         <ul className="mt-1 flex flex-wrap gap-x-5">
           {noteSamples.map((s) => (
             <li key={s.label}>
-              <button type="button" disabled={busy} onClick={() => take(s.text)} className="min-h-11 text-left underline underline-offset-4 hover:decoration-2">{s.label}</button>
+              <button type="button" disabled={busy !== null} onClick={() => take(s.text)} className="min-h-11 text-left underline underline-offset-4 hover:decoration-2">{s.label}</button>
             </li>
           ))}
         </ul>
       </section>
 
-      <section ref={scene} aria-label="What happens" className={`scroll-m-4 ${shown ? 'max-lg:min-h-svh' : ''}`}>
+      <section ref={scene} aria-label="What happens" className={`scroll-m-4 [overflow-anchor:none] ${shown ? 'max-lg:min-h-svh' : ''}`}>
         <div className="bg-paper">
           {run ? (
             <>
@@ -296,7 +325,11 @@ export function NotesView() {
                 <span className="font-bold">Problem</span>
                 <select value={problem?.template ?? ''} onChange={(e) => choose({ template: e.target.value })} className="h-11 min-w-0 border-b-2 border-ink bg-paper px-1">
                   {!problem && <option value="">?</option>}
-                  {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                  {[...new Set(templates.map((t) => t.topic))].map((topic) => (
+                    <optgroup key={topic} label={topic}>
+                      {templates.filter((t) => t.topic === topic).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                    </optgroup>
+                  ))}
                 </select>
               </label>
               {problem && template && (
