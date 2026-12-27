@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-paper: #fdfefe;
+  --color-grid: #d9e5ee;
+  --color-ink: #1d2b53;
+  --color-soft: #52607f;
+  --color-margin: #c8323c;
+  --font-sans: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-hand: 'Patrick Hand', cursive;
+}
+
+body {
+  color: var(--color-ink);
+  background-color: var(--color-paper);
+  background-image: linear-gradient(var(--color-grid) 1px, transparent 1px), linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline-width: 2px;
+  outline-offset: 0;
+}
