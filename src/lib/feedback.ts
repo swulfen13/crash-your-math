@@ -1,3 +1,4 @@
+import { elements } from '../library/elements'
 import type { Check, Step } from './check'
 import type { ReactionRun } from './reaction'
 import type { Outcome } from './simulate'
@@ -7,25 +8,25 @@ type NumericOutcome = Exclude<Outcome, ReactionRun['outcome']>
 
 const TITLES: Record<NumericOutcome, string> = {
   stops_at_line: 'Stopped right at the line.',
-  stops_short: 'Your car stopped before the line.',
-  stops_past: 'Your car rolled past the line.',
-  runs_backwards: 'Your car went backwards.',
-  never_stops: 'Your car never stopped.',
-  never_moves: 'Your car stopped before it even moved.',
+  stops_short: 'It stopped before the line.',
+  stops_past: 'It rolled past the line.',
+  runs_backwards: 'It went backwards.',
+  never_stops: 'It never stopped.',
+  never_moves: 'It stopped before it even moved.',
   lands_at_goal: 'Right at the goal.',
-  lands_short: 'Your ball came down before the goal.',
-  lands_far: 'Your ball flew over the goal and kept going.',
-  wrong_way: 'Your ball flew the wrong way.',
-  never_flies: 'Your ball never left the ground.',
+  lands_short: 'It came down before the goal.',
+  lands_far: 'It flew over the goal and kept going.',
+  wrong_way: 'It flew the wrong way.',
+  never_flies: 'It never left the ground.',
   caught: 'Caught on the balcony.',
-  too_low: 'Your ball was below the balcony when it should be caught.',
-  too_high: 'Your ball was above the balcony when it should be caught.',
-  flies_to_space: 'Your ball never came back down.',
-  underground: 'Your ball went into the ground.',
+  too_low: 'It was below the balcony when it should be caught.',
+  too_high: 'It was above the balcony when it should be caught.',
+  flies_to_space: 'It never came back down.',
+  underground: 'It went into the ground.',
   fits: 'Exactly the amount you need.',
   too_little: 'That is not enough solution.',
   too_much: 'That is more solution than you need.',
-  overflows: 'Your beaker overflowed.',
+  overflows: 'It overflowed.',
   less_than_nothing: 'There is nothing to pour.',
 }
 
@@ -70,11 +71,9 @@ export function feedback(task: NumericTask, check: Check, outcome: NumericOutcom
   }
 }
 
-const NAMES: Record<string, string> = { H: 'hydrogen', O: 'oxygen', C: 'carbon' }
-
 function listAtoms(atoms: Record<string, number>): string {
   return Object.entries(atoms)
-    .map(([e, n]) => `${n === 1 ? 'one' : n} ${NAMES[e]} atom${n === 1 ? '' : 's'}`)
+    .map(([e, n]) => `${n === 1 ? 'one' : n} ${elements[e].name} atom${n === 1 ? '' : 's'}`)
     .join(' and ')
 }
 
@@ -86,7 +85,7 @@ export function reactionFeedback(run: ReactionRun, coefficients: number[]): Feed
   const left = listAtoms(run.leftOver)
   const missing = listAtoms(run.missing)
   const text = [left && `${left} left alone`, missing && `${missing} missing`].filter(Boolean).join(', ')
-  const element = NAMES[Object.keys({ ...run.leftOver, ...run.missing })[0]]
+  const element = elements[Object.keys({ ...run.leftOver, ...run.missing })[0]].name
   return {
     title: `${text[0].toUpperCase()}${text.slice(1)}.`,
     note: null,

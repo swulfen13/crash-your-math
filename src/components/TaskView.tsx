@@ -5,10 +5,12 @@ import { parseCoefficients, react } from '../lib/reaction'
 import { toAnswer, type Reading } from '../lib/reading'
 import { simulate, type Run } from '../lib/simulate'
 import { truthOf, type Task } from '../lib/tasks'
+import { partsFor } from '../library/parts'
 import { Compare } from './Compare'
 import { EquationSheet } from './EquationSheet'
 import { InputPicker, type Mode } from './InputPicker'
 import { MathText } from './MathText'
+import { PartPicker } from './PartPicker'
 import { Result } from './Result'
 import { SheetView, type Sheet } from './SheetView'
 import { Stage } from './Stage'
@@ -25,7 +27,8 @@ interface Attempt {
 const prettyV0 = (text: string) => text.replace(/v0/g, 'v₀')
 
 /** Everything for one problem. Mounted anew for each problem, so no state leaks between them. */
-export function TaskView({ task, sibling, onSwitch }: { task: Task; sibling?: Task; onSwitch: (task: Task) => void }) {
+export function TaskView({ task, siblings, onSwitch }: { task: Task; siblings: Task[]; onSwitch: (task: Task) => void }) {
+  const [part, setPart] = useState(task.kind === 'numeric' ? task.part : '')
   const [mode, setMode] = useState<Mode>('example')
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [other, setOther] = useState<string[]>([])
@@ -107,15 +110,16 @@ export function TaskView({ task, sibling, onSwitch }: { task: Task; sibling?: Ta
     <>
       <main className="mt-6 grid gap-8 lg:grid-cols-[5fr_7fr] lg:gap-12">
         <section className="border-l-2 border-grid bg-paper py-2 pl-4 sm:pl-6">
+          <label className="mb-3 flex flex-wrap items-center gap-x-3">
+            <span className="font-bold">Problem</span>
+            <select value={task.id} onChange={(e) => onSwitch(siblings.find((t) => t.id === e.target.value)!)} className="h-11 border-b-2 border-ink bg-paper px-1">
+              {siblings.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+            </select>
+          </label>
           <h1 className="text-3xl font-bold text-balance">{task.title}</h1>
           <p className="mt-2 max-w-prose text-lg">{task.story}</p>
           <div className="mt-3 mb-5 flex flex-wrap items-center gap-x-6 text-lg">
             {task.given.map((g) => <MathText key={g} text={g} />)}
-            {sibling && (
-              <button type="button" onClick={() => onSwitch(sibling)} className="min-h-11 text-base underline underline-offset-4">
-                Other problem: {sibling.title}
-              </button>
-            )}
           </div>
 
           {sheet === null ? (
@@ -179,11 +183,13 @@ export function TaskView({ task, sibling, onSwitch }: { task: Task; sibling?: Ta
           <div className="bg-paper">
           <Stage
             task={task}
+            part={part}
             run={current?.run ?? idle}
             play={current?.id ?? null}
             onEnd={() => setEnded(true)}
             cover={sheet && attempts.length <= 1 ? <SheetView sheet={sheet} task={task} className="h-full" /> : undefined}
           />
+          {task.kind === 'numeric' && <PartPicker scene={task.scene} library={partsFor(task.scene)} value={part} onChange={setPart} />}
           <div aria-live="polite" className="mt-3">
             {current && ended && <Result
                 key={current.id}
@@ -199,7 +205,7 @@ export function TaskView({ task, sibling, onSwitch }: { task: Task; sibling?: Ta
           </div>
         </section>
       </main>
-      {current?.right && ended && mistake && <Compare key={current.id} task={task} before={mistake.run} after={current.run} />}
+      {current?.right && ended && mistake && <Compare key={current.id} task={task} part={part} before={mistake.run} after={current.run} />}
     </>
   )
 }

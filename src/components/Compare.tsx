@@ -3,7 +3,7 @@ import type { Run } from '../lib/simulate'
 import type { Task } from '../lib/tasks'
 import { Stage } from './Stage'
 
-export function Compare({ task, before, after }: { task: Task; before: Run; after: Run }) {
+export function Compare({ task, part, before, after }: { task: Task; part: string; before: Run; after: Run }) {
   const [play, setPlay] = useState(0)
   return (
     <section aria-labelledby="compare" className="mt-10 bg-paper">
@@ -15,7 +15,7 @@ export function Compare({ task, before, after }: { task: Task; before: Run; afte
         {([['Before', before], ['After', after]] as const).map(([label, run]) => (
           <figure key={label}>
             <figcaption className="mb-1 font-hand text-2xl">{label}</figcaption>
-            <Stage task={task} run={run} play={play} />
+            <Stage task={task} part={part} run={run} play={play} />
           </figure>
         ))}
       </div>

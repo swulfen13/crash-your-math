@@ -12,6 +12,8 @@ import { VolumeScene } from './scenes/VolumeScene'
 interface Props {
   task: Task
   run: Run
+  /** Library part for physics scenes and glassware. */
+  part: string
   /** Changes for every play; null shows the start only. */
   play: number | null
   onEnd?: () => void
@@ -22,10 +24,10 @@ interface Props {
 const COVER_MS = 1100
 
 const LABELS: Record<Run['kind'], string> = {
-  road: 'Road with a car and a stop line',
+  road: 'Road with a vehicle and a stop line',
   kick: 'Field with a ball and a goal',
   height: 'House with a balcony and a ball in the air',
-  volume: 'Beaker with a mark for the needed amount',
+  volume: 'Glass with a mark for the needed amount',
   reaction: 'Molecules before and after the reaction',
 }
 
@@ -45,7 +47,7 @@ function readout(run: Run, t: number): string {
 }
 
 /** Plays a run. All positions come from `run`; the scenes only turn them into pixels. */
-export function Stage({ task, run, play, onEnd, cover }: Props) {
+export function Stage({ task, run, part, play, onEnd, cover }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
   const [progress, setProgress] = useState(0)
@@ -89,7 +91,7 @@ export function Stage({ task, run, play, onEnd, cover }: Props) {
     if (progress > 0) setCovered(false)
   }, [progress])
 
-  const scene = { progress, width, started: play !== null }
+  const scene = { progress, width, started: play !== null, part }
   const text = readout(run, run.duration * progress)
   return (
     <div>

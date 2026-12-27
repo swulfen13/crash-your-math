@@ -27,7 +27,7 @@ export default function App() {
           ))}
         </nav>
       </header>
-      <TaskView key={task.id} task={task} sibling={tasks.find((t) => t.topic === task.topic && t !== task)} onSwitch={setTask} />
+      <TaskView key={task.id} task={task} siblings={tasks.filter((t) => t.topic === task.topic)} onSwitch={setTask} />
     </div>
   )
 }

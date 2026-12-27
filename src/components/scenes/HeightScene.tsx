@@ -1,8 +1,10 @@
 import { formatNumber } from '../../lib/format'
 import type { HeightRun } from '../../lib/simulate'
+import { BallArt } from '../../library/parts'
+import { Person } from '../../library/scenery'
 import { HEIGHT, INK, Note, RED, type SceneProps } from './shared'
 
-export function HeightScene({ run, progress, width, started }: SceneProps<HeightRun>) {
+export function HeightScene({ run, progress, width, started, part }: SceneProps<HeightRun>) {
   const t = run.duration * progress
   const y = run.y(t)
   const hi = Math.max(run.balcony * 1.6, y * 1.15)
@@ -32,18 +34,7 @@ export function HeightScene({ run, progress, width, started }: SceneProps<Height
           <Note x={ballX - 80} y={py(caughtAt) + 6} width={width}>{`${formatNumber(caughtAt)} m at ${run.catchTime} s`}</Note>
         </>
       )}
-      <circle cx={ballX} cy={py(y)} r="7" fill="#f6c945" stroke={INK} strokeWidth="2.5" />
+      <BallArt id={part} x={ballX} y={py(y)} />
     </>
-  )
-}
-
-function Person({ x, feet, size }: { x: number; feet: number; size: number }) {
-  if (size < 6) return null
-  const k = size / 40
-  return (
-    <g transform={`translate(${x} ${feet}) scale(${k})`} fill="none" stroke={INK} strokeWidth="2.5" strokeLinecap="round">
-      <circle cy="-34" r="6" fill="var(--color-paper)" />
-      <path d="M0-28v16M0-12l-6 12M0-12l6 12M0-23l13-6M0-23l-9 8" />
-    </g>
   )
 }

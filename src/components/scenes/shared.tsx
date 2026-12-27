@@ -9,6 +9,8 @@ export interface SceneProps<R> {
   width: number
   /** False before the first play; then nothing about the answer may show. */
   started: boolean
+  /** Library part chosen for this scene. */
+  part: string
 }
 
 export const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), hi)

@@ -36,7 +36,7 @@ export function EquationSheet({ task, coefficients, unsure, checked, onChange }:
           </Fragment>
         ))}
       </div>
-      {incomplete && <p className="mt-3 text-margin">Write a whole number from 1 to {MAX_COEFFICIENT} in front of every molecule.</p>}
+      {incomplete && <p className="mt-3 text-margin">Write a whole number from 1 to {MAX_COEFFICIENT} in front of every formula.</p>}
       {unsure.length > 0 && <p className="mt-3 text-margin">I am not sure I read the red numbers right. Please check them.</p>}
     </div>
   )

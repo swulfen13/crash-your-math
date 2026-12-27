@@ -20,7 +20,7 @@ it('example sheet: crash, three hints, solution on request, fix, before and afte
   render(<App />)
   await user.click(button('Play this sheet'))
   expect(screen.getByText('This is what I read')).toBeVisible()
-  expect(screen.getByText('Your car went backwards.')).toBeVisible()
+  expect(screen.getByText('It went backwards.')).toBeVisible()
   expect(screen.getByText('Which sign could cause that?')).toBeVisible()
   expect(screen.queryByText('One way to solve it:')).toBeNull()
   await user.click(button('Give me a hint'))
@@ -74,7 +74,7 @@ it('photo: shows the reading, marks unsure parts, and explains errors', async ()
   expect(screen.getByText('Choose a unit for your number.')).toBeVisible()
   await user.selectOptions(screen.getByLabelText('Unit'), 'm')
   await user.click(button('Play my answer'))
-  expect(screen.getByText('Your car went backwards.')).toBeVisible()
+  expect(screen.getByText('It went backwards.')).toBeVisible()
 })
 
 it('reaction: the lonely oxygen atom', async () => {
@@ -92,8 +92,17 @@ it('writes v₀ like the problem does and leads back to the working', async () =
   expect(screen.getByLabelText('Formula')).toHaveValue('s = v₀²/(2a)')
   await user.click(button('Fix my working'))
   expect(screen.getByRole('form', { name: 'Your working' })).toHaveFocus()
-  await user.click(button('Other problem: How hard must it brake?'))
+  await user.selectOptions(screen.getByLabelText('Problem'), 'How hard must it brake?')
   expect(screen.getByRole('heading', { name: 'How hard must it brake?' })).toBeVisible()
+})
+
+it('swaps a part from the library without changing the run', async () => {
+  const user = userEvent.setup()
+  const { container } = render(<App />)
+  await user.click(button('Play this sheet'))
+  await user.click(button('Bus'))
+  expect(container.querySelector('[role=img] [data-part=bus]')).not.toBeNull()
+  expect(screen.getByText('It went backwards.')).toBeVisible()
 })
 
 it('every example sheet has a mistake the app can read and find', () => {

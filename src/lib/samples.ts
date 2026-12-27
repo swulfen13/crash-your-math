@@ -13,5 +13,10 @@ export const samples: Record<string, Reading> = {
   height: numeric('h = v0·t + ½·g·t²', '15·2 + ½·10·2²', '50', 'm'),
   water: { coefficients: ['1', '1', '1'].map(sure) },
   methane: { coefficients: ['1', '1', '1', '1'].map(sure) },
+  ammonia: { coefficients: ['1', '1', '1'].map(sure) },
+  salt: { coefficients: ['1', '1', '1'].map(sure) },
+  magnesium: { coefficients: ['1', '1', '1'].map(sure) },
+  rust: { coefficients: ['2', '1', '1'].map(sure) },
   volume: numeric('V = n/c', '0.5/2', '2.5', 'L'),
+  acid: numeric('V = c/n', '0.5/0.1', '5', 'L'),
 }

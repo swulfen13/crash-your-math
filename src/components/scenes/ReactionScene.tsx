@@ -1,9 +1,8 @@
 import type { PlacedAtom, ReactionRun } from '../../lib/reaction'
-import type { Molecule, ReactionTask } from '../../lib/tasks'
+import type { ReactionTask } from '../../lib/tasks'
+import { elements } from '../../library/elements'
+import type { Molecule } from '../../library/molecules'
 import { clamp, HEIGHT, INK, RED, type SceneProps } from './shared'
-
-const FILL: Record<string, string> = { H: 'var(--color-paper)', O: '#ef8f86', C: '#9aa6bd' }
-const SIZE: Record<string, number> = { H: 0.8, O: 1.1, C: 1.15 }
 
 const ease = (p: number) => p * p * (3 - 2 * p)
 
@@ -53,12 +52,12 @@ export function ReactionScene({ task, run, progress, width }: SceneProps<Reactio
       <path d={`M${middle - 13} ${HEIGHT / 2}h24m-8-7l8 7-8 7`} fill="none" stroke={INK} strokeWidth="2.5" />
       {run.atoms.map((a, i) => {
         const { x, y } = position(a)
-        const size = SIZE[a.element] * r
+        const size = elements[a.element].size * r
         const ghost = !a.from
         return (
           <g key={i} opacity={ghost ? move : 1}>
-            <circle cx={x} cy={y} r={size} fill={ghost ? 'none' : FILL[a.element]} stroke={ghost ? RED : INK} strokeWidth="2" strokeDasharray={ghost ? '4 3' : undefined} />
-            {size > 6 && <text x={x} y={y + size * 0.38} fontSize={size * 1.1} textAnchor="middle" fill={ghost ? RED : INK}>{ghost ? '?' : a.element}</text>}
+            <circle cx={x} cy={y} r={size} fill={ghost ? 'none' : elements[a.element].fill} stroke={ghost ? RED : INK} strokeWidth="2" strokeDasharray={ghost ? '4 3' : undefined} />
+            {size > 6 && <text x={x} y={y + size * 0.38} fontSize={size * (a.element.length > 1 ? 0.95 : 1.1)} textAnchor="middle" fill={ghost ? RED : INK}>{ghost ? '?' : a.element}</text>}
           </g>
         )
       })}
