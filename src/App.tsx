@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ClassView } from './components/ClassView'
 import { DetectiveView } from './components/DetectiveView'
 import { InstallButton } from './components/InstallButton'
 import { NotesView } from './components/NotesView'
@@ -9,8 +10,8 @@ import { tasks } from './lib/tasks'
 const topics = [...new Set(tasks.map((t) => t.topic))]
 
 const tab = 'min-h-11 border-b-3 border-transparent aria-[current]:border-ink aria-[current]:font-bold'
-type View = 'tasks' | 'notes' | 'detective'
-const viewOf = (shared: Shared): View => (shared?.type === 'notes' ? 'notes' : shared?.type === 'case' ? 'detective' : 'tasks')
+type View = 'tasks' | 'notes' | 'detective' | 'class'
+const viewOf = (shared: Shared): View => (shared?.type === 'notes' ? 'notes' : shared?.type === 'case' ? 'detective' : shared?.type === 'class' ? 'class' : 'tasks')
 
 export default function App() {
   const [task, setTask] = useState(tasks[0])
@@ -49,6 +50,7 @@ export default function App() {
         <nav aria-label="Topics" className="flex flex-wrap gap-x-5 lg:gap-x-6">
           <button type="button" onClick={() => go('notes')} aria-current={view === 'notes' ? 'true' : undefined} className={tab}>My notes</button>
           <button type="button" onClick={() => go('detective')} aria-current={view === 'detective' ? 'true' : undefined} className={tab}>Detective</button>
+          <button type="button" onClick={() => go('class')} aria-current={view === 'class' ? 'true' : undefined} className={tab}>Class</button>
           {topics.map((topic) => (
             <button
               key={topic}
@@ -69,6 +71,8 @@ export default function App() {
         <NotesView key={opened} shared={shared?.type === 'notes' ? shared.notes : undefined} onLeaveShared={() => go('notes')} />
       ) : view === 'detective' ? (
         <DetectiveView key={opened} start={shared?.type === 'case' ? shared.seed : undefined} />
+      ) : view === 'class' ? (
+        <ClassView key={opened} start={shared?.type === 'class' ? shared : undefined} />
       ) : (
         <TaskView key={task.id} task={task} siblings={tasks.filter((t) => t.topic === task.topic)} onSwitch={setTask} />
       )}

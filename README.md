@@ -15,7 +15,11 @@ Work out a physics or chemistry problem by hand and watch what would happen with
 
 ## Detective
 
-Backwards: you see the crash first and find out which mistake caused it. A wrong suspicion is played as well, so you see why it does not fit. 15 kinds of problems, three to four typical mistakes each, all without AI. Tests make sure that every mistake leads to a clearly different result.
+Backwards: you see the crash first and find out which mistake caused it. A wrong suspicion is played as well, so you see why it does not fit. 18 kinds of problems, three to four typical mistakes each, all without AI. Tests make sure that every mistake leads to a clearly different result.
+
+## Class
+
+One problem, everybody's results at once. Collect the results of a class, start them all together and talk about why car 3 goes backwards. Equal results share a lane. No names, no accounts, no marks. On request the app says which typical mistake would lead to a number, and admits when none fits. 18 kinds of problems with three sets of numbers each. A link holds the problem and the results.
 
 ## My notes
 
@@ -44,7 +48,7 @@ The AI only reads the sheet. Tested code does all calculating, checking and movi
 
 ## Offline
 
-The built app can be installed and works without a connection: typing, library, detective, all simulations. Reading printed photos also works offline once it has been used online. Only the AI needs the internet.
+The built app can be installed and works without a connection: typing, library, detective, class, all simulations. Reading printed photos also works offline once it has been used online. Only the AI needs the internet.
 
 ## AI use
 

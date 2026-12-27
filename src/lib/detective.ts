@@ -203,6 +203,39 @@ const kinds: Kind[] = [
       ['Took the concentration as the pH', `${c}`],
     ],
   },
+  {
+    id: 'steady', asked: 's', sets: [[72, 5], [54, 8], [36, 12]],
+    story: (v, t) => `A car drives at a steady ${v} km/h for ${t} s. How far does it get?`,
+    given: (v, t) => [['v', v, 'km/h'], ['t', t, 's']],
+    right: (v, t) => `${v / 3.6}·${t}`,
+    mistakes: (v, t) => [
+      ['Left the speed in km/h', `${v}·${t}`],
+      ['Multiplied by 3.6 instead of dividing', `${v}·3.6·${t}`],
+      ['Divided by the time', `${v / 3.6} / ${t}`],
+    ],
+  },
+  {
+    id: 'accelerate', asked: 's', sets: [[4, 5], [3, 6], [2, 8]],
+    story: (a, t) => `A car starts from a standstill and speeds up with ${a} m/s² for ${t} s. How far does it get?`,
+    given: (a, t) => [['a', a, 'm/s²'], ['t', t, 's']],
+    right: (a, t) => `½·${a}·${t}²`,
+    mistakes: (a, t) => [
+      ['Forgot the ½', `${a}·${t}²`],
+      ['Forgot to square the time', `½·${a}·${t}`],
+      ['Only multiplied acceleration and time', `${a}·${t}`],
+    ],
+  },
+  {
+    id: 'throw', asked: 'd', sets: [[20], [14], [25]],
+    story: (v) => `A ball is thrown at an angle of 45° with ${v} m/s. How far does it fly, if air does not slow it down?`,
+    given: (v) => [['v', v, 'm/s'], ['w', 45, '°']],
+    right: (v) => `${v}²·sin(2·45°) / 9.81`,
+    mistakes: (v) => [
+      ['Forgot to square the speed', `${v}·sin(2·45°) / 9.81`],
+      ['Forgot to double the angle', `${v}²·sin(45°) / 9.81`],
+      ['Multiplied by gravity instead of dividing', `${v}²·sin(2·45°)·9.81`],
+    ],
+  },
 ]
 
 export const kindCount = kinds.length
@@ -239,6 +272,15 @@ export function caseFor(seed: number): DetectiveCase {
   const kind = kinds[seed % kinds.length]
   const numbers = kind.sets[roll(kind.sets.length)]
   return build(kind, numbers, seed, roll(kind.mistakes(...numbers).length))
+}
+
+/** Ready problems for a class, by a name that also fits into a link. */
+export const classProblems = kinds.flatMap((k) => k.sets.map((_, i) => `${k.id}-${i}`))
+export function problemFor(name: string): DetectiveCase | null {
+  const [id, set] = name.split('-')
+  const kind = kinds.find((k) => k.id === id)
+  const numbers = kind?.sets[Number(set)]
+  return kind && numbers ? build(kind, numbers, 0, 0) : null
 }
 
 export const allCases = () => kinds.flatMap((k) => k.sets.flatMap((n) => k.mistakes(...n).map((_, i) => build(k, n, 0, i))))

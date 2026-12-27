@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { near } from './check'
 import { allCases, caseFor, kindCount, played } from './detective'
 import { playAnswer } from './problemRun'
-import { caseHash, notesHash, readHash } from './share'
+import { caseHash, classHash, notesHash, readHash } from './share'
 
 describe('detective cases', () => {
   it('the right line is right, and every mistake shows and differs from the others', () => {
@@ -36,7 +36,14 @@ describe('links', () => {
     expect(readHash(caseHash(42))).toEqual({ type: 'case', seed: 42 })
   })
 
-  it.each(['', '#', '#notes=', '#notes=%%%', '#notes=abc', '#case=-1', '#case=1e9', '#other'])('ignores %j', (hash) => {
+  it('carry the results of a class', () => {
+    const link = { problem: 'braking-0', answers: [40, 518.4, -40, 1e-9] }
+    expect(readHash(classHash(link.problem, link.answers))).toEqual({ type: 'class', ...link })
+    expect(readHash(classHash('gas-1', []))).toEqual({ type: 'class', problem: 'gas-1', answers: [] })
+    expect(readHash(classHash('gas-1', Array(500).fill(1)))).toBeNull()
+  })
+
+  it.each(['#class=', '#class=braking-0_', '#class=braking-0_1.2.3', '', '#', '#notes=', '#notes=%%%', '#notes=abc', '#case=-1', '#case=1e9', '#other'])('ignores %j', (hash) => {
     expect(readHash(hash)).toBeNull()
   })
 
